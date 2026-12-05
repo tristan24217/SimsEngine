@@ -1,0 +1,1984 @@
+% Rapport de TER M1 : SimsEngine
+% Fichier unique : latexmk -pdf rapport.tex (ou pdflatex rapport.tex lancé trois fois).
+% Les images sont attendues dans le dossier figures/ à côté de ce fichier.
+\documentclass[11pt,a4paper]{report}
+
+% --- Langue et police --------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[numbers,sort&compress]{natbib}  % avant babel, comme le demande french.ldf
+\usepackage[french]{babel}
+\frenchsetup{ItemLabels=-}  % tirets simples devant les éléments de liste
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{csquotes}
+
+% --- Mise en page ------------------------------------------------------------
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.1}
+\setlength{\emergencystretch}{3em}  % évite les lignes qui débordent
+\usepackage{enumitem}
+\setlist{itemsep=2pt}
+
+% --- Figures, tableaux, maths ------------------------------------------------
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{caption}
+\usepackage{subcaption}
+\DeclareCaptionLabelSeparator{tiret}{ - }
+\captionsetup{font=small,labelfont=bf,labelsep=tiret}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+
+% --- Code --------------------------------------------------------------------
+\usepackage{listings}
+\definecolor{codebg}{RGB}{246,247,244}
+\definecolor{codecomment}{RGB}{110,120,110}
+\definecolor{codekw}{RGB}{36,92,158}
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  commentstyle=\color{codecomment}\itshape,
+  keywordstyle=\color{codekw}\bfseries,
+  frame=single, rulecolor=\color{codebg},
+  framesep=4pt, xleftmargin=6pt, xrightmargin=6pt,
+  breaklines=true, columns=fullflexible, keepspaces=true,
+  showstringspaces=false,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {ç}{{\c c}}1
+           {ô}{{\^o}}1 {î}{{\^i}}1 {û}{{\^u}}1 {ù}{{\`u}}1 {É}{{\'E}}1
+           {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1 {×}{{$\times$}}1
+           {→}{{$\rightarrow$}}1 {−}{{$-$}}1
+}
+
+% --- Bibliographie et liens ---------------------------------------------------
+\usepackage[hidelinks]{hyperref}
+
+% --- Outils de rédaction ------------------------------------------------------
+% \afaire{...} : ce qui reste à compléter ou à vérifier (en rouge dans le PDF).
+% Pour tous les retrouver : grep -rn "afaire" .
+\newcommand{\afaire}[1]{\textcolor{red}{[\textbf{À faire :} #1]}}
+\newcommand{\simsengine}{\textsc{SimsEngine}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+% --- Informations du rapport --------------------------------------------------
+\newcommand{\auteur}{Tristan REIG}
+\newcommand{\encadrant}{Marc Hartley}
+\newcommand{\depot}{https://github.com/tristan24217/simsengine}
+
+\begin{document}
+
+% ============================================================================
+% Page de titre
+% ============================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\Large Université de Montpellier - Faculté des Sciences\par}
+  {\large Master Informatique, première année - TER\par}
+  \vspace{3cm}
+  {\Huge\bfseries \simsengine\par}
+  \vspace{0.6cm}
+  {\LARGE Simulation de créatures évolutives\par}
+  \vspace{0.4cm}
+  {\large Un moteur générique de créatures articulées\\ dont le cerveau est évolué par NEAT\par}
+  \vspace{2.5cm}
+  \includegraphics[width=0.85\textwidth]{scenario_ball.png}\par
+  \vspace{2cm}
+  {\large \auteur\par}
+  \vspace{0.6cm}
+  {\normalsize Sujet proposé par \encadrant\par}
+  \vfill
+  {\normalsize Code source : \url{\depot}\par}
+\end{titlepage}
+
+% ============================================================================
+% Résumés
+% ============================================================================
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+
+Ce rapport présente \simsengine, un moteur de simulation de créatures virtuelles qui apprennent
+à se déplacer par évolution artificielle, dans la lignée des travaux de Karl Sims. Chaque
+créature est un corps articulé simulé en deux dimensions avec le moteur physique pymunk. Son
+contrôleur est un réseau de neurones dont la structure et les poids sont trouvés par NEAT
+(\emph{NeuroEvolution of Augmenting Topologies}), que nous avons implémenté entièrement.
+Le moteur est générique : un corps se décrit dans un simple fichier YAML, et un nouveau scénario
+s'ajoute en dérivant une classe. Cinq créatures (ver, serpent, quadrupède, sauteur, bipède) et
+cinq scénarios (marche, nage, nourriture, ballon, fuite devant un rocher) sont proposés, ainsi
+qu'une démonstration interactive qui permet de regarder les meilleures créatures ou d'assister
+à une évolution en direct.
+
+Une campagne d'expériences sur plusieurs graines montre qu'à budget égal NEAT dépasse une
+recherche aléatoire de contrôleurs sinusoïdaux dans 21 combinaisons sur 25, surtout lorsque la
+tâche exige de percevoir l'environnement. Elle montre aussi que la spéciation n'apporte pas de
+gain mesurable sur nos tâches de locomotion, contrairement au problème XOR, et que l'évolution
+exploite systématiquement les imperfections du simulateur.
+
+\medskip
+\noindent\textbf{Mots-clés :} vie artificielle, neuroévolution, NEAT, algorithmes évolutionnaires,
+simulation physique, locomotion, Python.
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+This report presents \simsengine, a simulation engine for virtual creatures that learn to move
+through artificial evolution, following Karl Sims' seminal work. Each creature is an articulated
+body simulated in two dimensions with the pymunk physics engine. Its controller is a neural
+network whose structure and weights are found by NEAT (NeuroEvolution of Augmenting Topologies),
+which we implemented from scratch. The engine is generic: a body is described in a plain YAML
+file, and a new scenario is added by subclassing a single class. Five creatures (worm, snake,
+quadruped, hopper, biped) and five scenarios (walking, swimming, food foraging, ball pushing,
+escaping a rolling boulder) are provided, together with an interactive demonstration to watch the
+best creatures or follow an evolution live.
+
+A multi-seed experimental campaign shows that, with the same evaluation budget, NEAT outperforms
+a random search over sinusoidal controllers in 21 out of 25 combinations, especially when the
+task requires perceiving the environment. It also shows that speciation brings no measurable
+benefit on our locomotion tasks, unlike on XOR, and that evolution consistently exploits the
+flaws of the simulator.
+
+\medskip
+\noindent\textbf{Keywords:} artificial life, neuroevolution, NEAT, evolutionary algorithms,
+physics simulation, locomotion, Python.
+
+\tableofcontents
+
+% ============================================================================
+% Chapitres
+% ============================================================================
+% ============================================================================
+% chapitres/introduction.tex
+% ============================================================================
+\chapter{Introduction}
+\label{chap:introduction}
+
+\section{Contexte}
+
+En 1994, Karl Sims présente des créatures virtuelles faites de blocs articulés, plongées dans un
+monde physique simulé, qui apprennent seules à nager, à marcher, à sauter ou à se disputer un
+cube \citep{sims1994evolving,sims1994competition}. Personne ne programme leurs mouvements : un
+algorithme évolutionnaire fait varier leur corps et leur \enquote{cerveau}, et ne garde que les plus
+performants. Trente ans plus tard, ces vidéos restent une démonstration frappante de ce que
+l'évolution artificielle peut produire.
+
+Le sujet de ce TER, proposé par \encadrant, part de ces travaux. Il propose de les combiner avec
+NEAT (\emph{NeuroEvolution of Augmenting Topologies}) \citep{stanley2002neat}, un algorithme qui
+fait évoluer à la fois les poids et la structure de réseaux de neurones, pour construire un
+\emph{moteur générique} de simulation de créatures évolutives.
+
+\section{Objectifs}
+
+Le sujet fixe quatre objectifs au moteur :
+\begin{itemize}
+  \item décrire de façon procédurale des créatures articulées (segments, articulations, capteurs,
+        effecteurs) ;
+  \item associer à chaque créature un contrôleur neuronal évolué par NEAT ;
+  \item simuler ces créatures dans différents scénarios (marche, nage, recherche de nourriture\dots) ;
+  \item évaluer automatiquement leurs performances, avec une fonction de \emph{fitness} adaptée à
+        chaque scénario.
+\end{itemize}
+
+\section{Cahier des charges}
+
+Le travail attendu se décompose en cinq parties, que nous reprenons comme cahier des charges.
+
+\begin{description}
+  \item[Étude bibliographique.] Les travaux de Karl Sims, les principes de NEAT (codage des gènes,
+        compatibilité, spéciation) et les bases de la simulation de corps rigides articulés.
+  \item[Modélisation des créatures.] Un codage générique du corps, un codage génétique du cerveau
+        compatible avec NEAT, et un format de description qui permette de créer facilement de
+        nouvelles créatures.
+  \item[Moteur de simulation.] L'intégration d'un moteur physique, la simulation de différents
+        milieux (sol, eau simplifiée, obstacles) et des scénarios types.
+  \item[Implémentation de NEAT.] Les opérateurs de mutation, de croisement et de spéciation, la
+        boucle d'évolution et des fonctions de fitness adaptées aux scénarios.
+  \item[Visualisation et analyse.] Un rendu simple mais lisible, la visualisation de la progression
+        de l'évolution, et une analyse des comportements qui émergent.
+\end{description}
+
+Les livrables demandés sont un moteur permettant d'ajouter créatures et scénarios \enquote{sans
+réécrire tout le code}, une implémentation fonctionnelle de NEAT intégrée au moteur, une
+démonstration interactive, et ce rapport.
+
+\section{Ce qui a été réalisé}
+
+Le résultat, \simsengine, est un projet Python d'environ 3~700 lignes, disponible sur
+\url{\depot}. Il remplit l'ensemble du cahier des charges :
+\begin{itemize}
+  \item une implémentation de NEAT écrite entièrement, validée sur le problème classique du XOR ;
+  \item un moteur physique 2D fondé sur pymunk \citep{pymunk}, où un corps se décrit dans un
+        fichier YAML, sans écrire de code ;
+  \item \textbf{cinq créatures} (ver, serpent, quadrupède, sauteur, bipède) et \textbf{cinq
+        scénarios} (marche, nage, nourriture, ballon, rocher), soit 25 combinaisons ;
+  \item une démonstration interactive, utilisable au clavier ou à la souris, qui rejoue les
+        champions ou montre une évolution en direct ;
+  \item des scripts d'expériences qui comparent plusieurs réglages sur plusieurs graines et
+        produisent courbes et tableaux.
+\end{itemize}
+
+\section{Plan du rapport}
+
+Le chapitre~\ref{chap:etat-de-l-art} présente l'état de l'art : les créatures de Karl Sims, la
+neuroévolution et NEAT, et quelques simulateurs existants. Le chapitre~\ref{chap:organisation}
+décrit la démarche suivie et les outils. Les chapitres~\ref{chap:moteur} et~\ref{chap:neat}
+détaillent le moteur de simulation puis l'implémentation de NEAT. Le
+chapitre~\ref{chap:creatures} présente les créatures et la visualisation. Le
+chapitre~\ref{chap:experiences} rend compte des expériences et des comportements observés. Le
+chapitre~\ref{chap:bilan} fait le bilan du projet, avant la conclusion.
+
+% ============================================================================
+% chapitres/etat-de-l-art.tex
+% ============================================================================
+\chapter{État de l'art}
+\label{chap:etat-de-l-art}
+
+\section{Les créatures virtuelles de Karl Sims}
+
+Les travaux de Karl Sims \citep{sims1994evolving,sims1994competition} sont le point de départ du
+sujet. Ses créatures sont faites de blocs rigides en trois dimensions, reliés par des
+articulations motorisées. Le \emph{génotype} d'une créature est un graphe orienté : chaque nœud
+décrit un bloc (dimensions, type d'articulation avec son parent, limites de mouvement) et chaque
+arc indique qu'un bloc est attaché à un autre. Ce graphe peut contenir des cycles, ce qui permet
+de décrire de façon compacte des structures répétées, comme les segments d'un corps ou les
+pattes d'un insecte.
+
+Le \enquote{cerveau} est lui aussi codé dans le génotype : chaque bloc porte un petit réseau de
+neurones, relié à ses capteurs (angles des articulations, contacts, photocapteurs) et à ses
+effecteurs (forces appliquées aux articulations). Les neurones ne sont pas de simples sommes
+pondérées : ils peuvent calculer des fonctions variées (sinus, produit, intégrale, oscillateur),
+ce qui leur permet de produire des rythmes sans entrée extérieure.
+
+Corps et cerveau évoluent \emph{ensemble} : les mutations modifient les paramètres, ajoutent ou
+retirent des nœuds et des connexions, et les croisements mélangent deux graphes. Chaque créature
+est évaluée dans un monde physique simulé, selon une fonction de fitness propre à la tâche :
+distance parcourue pour la marche et la nage, hauteur pour le saut, distance à une cible lumineuse
+pour le suivi. Le second article met même les créatures en compétition pour la possession d'un
+cube \citep{sims1994competition}.
+
+Les résultats sont restés célèbres par leur variété : des nageurs ondulants, des marcheurs qui
+rampent ou bondissent, des créatures qui se retournent pour suivre une lumière. Sims note aussi que
+l'évolution exploite volontiers les erreurs du simulateur, une observation que nous avons
+retrouvée à plusieurs reprises (section~\ref{sec:failles}).
+
+\section{La neuroévolution}
+
+La \emph{neuroévolution} désigne l'usage d'algorithmes évolutionnaires pour trouver les
+paramètres, et parfois la structure, de réseaux de neurones \citep{floreano2008neuroevolution}.
+Le principe général des algorithmes évolutionnaires \citep{eiben2015introduction} est le suivant :
+\begin{enumerate}
+  \item on crée une population d'individus, ici des réseaux de neurones, au hasard ;
+  \item on évalue chaque individu et on lui attribue une note, la \emph{fitness} ;
+  \item on sélectionne les meilleurs, et on crée la génération suivante en les recombinant
+        (croisement) et en les modifiant légèrement (mutation) ;
+  \item on recommence jusqu'à obtenir une solution satisfaisante.
+\end{enumerate}
+
+Contrairement à l'apprentissage par rétropropagation du gradient, la neuroévolution n'a besoin
+que d'une note globale par individu. C'est exactement la situation d'une créature : on sait mesurer
+la distance qu'elle a parcourue en dix secondes, mais pas quelle commande aurait dû être envoyée à
+chaque articulation à chaque instant. La neuroévolution permet aussi de faire évoluer des
+réseaux à la structure arbitraire, et elle se parallélise très bien, puisque les individus d'une
+génération sont évalués indépendamment.
+
+Une difficulté de la neuroévolution est le choix de la \emph{structure} du réseau. Une structure
+fixe impose de deviner à l'avance combien de neurones cachés il faut et comment les relier. Faire
+évoluer la structure pose d'autres problèmes, que NEAT a été conçu pour résoudre.
+
+\section{NEAT}
+\label{sec:etat-neat}
+
+NEAT \citep{stanley2002neat} fait évoluer simultanément les poids et la topologie des réseaux. Il
+repose sur trois idées.
+
+\paragraph{Partir de réseaux minimaux et les complexifier.} La population initiale ne contient que
+des réseaux sans neurone caché, où chaque entrée est reliée à chaque sortie. Les mutations
+structurelles ajoutent ensuite des connexions, ou des neurones en coupant une connexion existante
+en deux. La recherche commence donc dans un petit espace, et n'ajoute de la complexité que si elle
+est utile.
+
+\paragraph{Marquer chaque gène par un numéro d'innovation.} Un génome NEAT est une liste de gènes
+de nœuds et de gènes de connexions. Chaque fois qu'une mutation crée une nouvelle connexion, celle-ci
+reçoit un numéro unique, \emph{historique}. Si la même mutation apparaît dans deux génomes, elle
+reçoit le même numéro. Ces numéros permettent d'aligner deux génomes de structures différentes
+pour les croiser, en associant les gènes qui ont la même origine. C'est la réponse de NEAT au
+problème des \enquote{conventions concurrentes} : deux réseaux équivalents dont les neurones sont
+numérotés différemment.
+
+\paragraph{Protéger l'innovation par la spéciation.} Une mutation structurelle fait presque
+toujours baisser la fitness au début : les nouveaux poids ne sont pas encore réglés. Sans
+protection, ces individus seraient éliminés avant d'avoir pu s'améliorer. NEAT regroupe donc les
+génomes en \emph{espèces}, selon une distance de compatibilité :
+\begin{equation}
+  \delta = \frac{c_1 E}{N} + \frac{c_2 D}{N} + c_3 \overline{W}
+  \label{eq:distance}
+\end{equation}
+où $E$ est le nombre de gènes en excès, $D$ le nombre de gènes disjoints, $\overline{W}$ l'écart
+moyen des poids des gènes communs, et $N$ le nombre de gènes du plus grand génome. Deux génomes
+dont la distance est inférieure à un seuil appartiennent à la même espèce. Les individus ne sont
+ensuite comparés qu'au sein de leur espèce, grâce au \emph{partage de fitness} : la fitness d'un
+individu est divisée par la taille de son espèce. Une espèce nouvelle, encore peu performante,
+dispose ainsi de quelques générations pour progresser.
+
+Dans l'article original, NEAT résout le XOR et l'équilibre d'un double pendule plus vite que les
+méthodes à topologie fixe de l'époque. Ses extensions, comme HyperNEAT \citep{stanley2009hyperneat},
+ont permis de faire évoluer des réseaux beaucoup plus grands.
+
+\section{Simulation physique de corps articulés}
+
+Un corps articulé se simule comme un ensemble de \emph{corps rigides} reliés par des
+\emph{contraintes}. Chaque corps rigide a une masse, un moment d'inertie, une position, une
+orientation et des vitesses. À chaque pas de temps, le moteur physique :
+\begin{enumerate}
+  \item applique les forces extérieures (gravité, forces des moteurs, frottements) ;
+  \item détecte les collisions entre formes ;
+  \item résout les contraintes (articulations, contacts) pour calculer les impulsions qui les
+        respectent ;
+  \item intègre les vitesses et les positions.
+\end{enumerate}
+
+La résolution des contraintes est itérative et approchée. Avec un pas de temps trop grand, les
+articulations s'écartent, les objets s'interpénètrent, et le système peut gagner de l'énergie de
+façon non physique. Ces imprécisions ont une importance particulière pour l'évolution
+artificielle : une créature évoluée cherche à maximiser sa fitness, et tout défaut du simulateur
+qui l'y aide sera trouvé et exploité.
+
+\section{Travaux et outils existants}
+
+Les travaux de Sims ont eu une longue descendance. Lipson et Pollack ont fait évoluer des robots
+en simulation puis les ont fabriqués réellement \citep{lipson2000golem}. Cheney et al. ont fait
+évoluer des robots mous en voxels de différents matériaux \citep{cheney2013unshackling}. Du côté
+de l'animation, Geijtenbeek et al. optimisent des contrôleurs musculaires qui font marcher des
+bipèdes de formes très variées \citep{geijtenbeek2013muscle}. Enfin, Lehman et al. ont rassemblé
+de nombreuses anecdotes où l'évolution artificielle trouve des solutions inattendues, et souvent
+des failles dans les simulateurs \citep{lehman2020surprising}.
+
+Pour le grand public, le simulateur \emph{Evolution} de Keiwan Donyagard \citep{keiwan2017evolution}
+permet de construire une créature à partir d'os, d'articulations et de muscles, puis de la
+regarder apprendre à courir, sauter ou grimper. Son cerveau est un réseau de neurones à couches
+fixes, évolué par un algorithme génétique. Les environnements de l'apprentissage par renforcement,
+comme \emph{BipedalWalker} d'OpenAI Gym \citep{brockman2016gym}, proposent aussi des créatures 2D
+simulées avec un moteur physique, mais avec un corps unique et fixé.
+
+Enfin, en robotique, les \emph{générateurs de rythme central} (CPG) sont des circuits qui
+produisent des oscillations sans entrée extérieure, et sur lesquels repose une bonne part de la
+locomotion animale \citep{ijspeert2008cpg}. Nous nous en inspirons de deux façons : en donnant une
+horloge au réseau de neurones (section~\ref{sec:capteurs}), et en comparant NEAT à un contrôleur
+purement sinusoïdal (section~\ref{sec:sinus}).
+
+\section{Positionnement}
+
+\simsengine{} reprend l'idée de Sims, mais en fait des choix différents, adaptés à un projet
+d'un semestre :
+\begin{itemize}
+  \item la simulation est en \textbf{2D} (vue de profil), ce qui rend la physique plus rapide et
+        plus stable, et permet des milliers de simulations par évolution sur un ordinateur
+        portable ;
+  \item le \textbf{corps est fixé} par un fichier de description, et seul le cerveau évolue ; la
+        co-évolution du corps et du cerveau est une perspective (section~\ref{sec:perspectives}) ;
+  \item le cerveau est évolué par \textbf{NEAT}, plutôt que par le codage de Sims, afin de faire
+        évoluer la structure du réseau avec des opérateurs bien définis ;
+  \item le moteur est \textbf{générique} : créatures et scénarios s'ajoutent sans modifier le reste
+        du code.
+\end{itemize}
+
+% ============================================================================
+% chapitres/organisation.tex
+% ============================================================================
+\chapter{Organisation et outils}
+\label{chap:organisation}
+
+\section{Un projet mené en autonomie}
+
+Ce TER a été réalisé seul et en totale autonomie : sans réunion de suivi, sans échange avec
+l'encadrant et sans livrable intermédiaire. L'organisation a donc dû venir du projet lui-même : il fallait
+pouvoir avancer régulièrement, savoir à tout moment ce qui fonctionnait, et ne jamais rester
+longtemps avec un programme cassé.
+
+\section{Une démarche par petites étapes}
+
+Nous avons choisi une démarche \emph{incrémentale} stricte : chaque étape ajoute une seule
+fonctionnalité, assez petite pour être comprise, testée et validée en une séance. Une étape suit
+toujours le même cycle :
+\begin{enumerate}
+  \item écrire (ou adapter) le code de la fonctionnalité ;
+  \item l'exécuter sur un cas concret et vérifier le résultat : une sortie console, une courbe,
+        une animation ;
+  \item corriger, puis vérifier que le style, les types et les tests sont toujours corrects ;
+  \item enregistrer l'étape dans un commit, dont le message décrit les changements.
+\end{enumerate}
+
+Cette discipline a un coût : certaines étapes paraissent minuscules. Mais elle a permis de
+localiser chaque erreur rapidement, puisqu'elle ne pouvait venir que de la dernière étape. Elle
+a aussi permis d'adapter le plan au fil des résultats : la spéciation adaptative, la référence
+sinusoïdale ou le scénario du rocher n'étaient pas prévus au départ.
+
+Le projet s'est déroulé en grandes phases, dans cet ordre :
+\begin{enumerate}
+  \item \textbf{le cœur de NEAT} : gènes, numéros d'innovation, génome, mutations, réseau
+        exécutable, distance et spéciation, croisement, puis la boucle d'évolution complète,
+        validée sur XOR ;
+  \item \textbf{le monde physique} : le sol, les corps décrits en YAML, les articulations
+        motorisées, et un premier contrôleur sinusoïdal pour vérifier que le ver peut avancer ;
+  \item \textbf{l'évolution des créatures} : NEAT branché sur la simulation, l'évaluation en
+        parallèle, l'enregistrement des résultats, les courbes et le replay ;
+  \item \textbf{les scénarios} : nage, puis recherche de nourriture, avec une classe de base
+        commune ;
+  \item \textbf{la démonstration interactive} et l'évolution en direct ;
+  \item \textbf{le nettoyage du projet} : réorganisation des fichiers, outils de vérification,
+        transformation des anciens scripts de démonstration en tests ;
+  \item \textbf{les expériences} sur plusieurs graines, et leur analyse ;
+  \item \textbf{l'extension} à cinq créatures et cinq scénarios, puis la documentation.
+\end{enumerate}
+
+\section{Outils}
+
+\subsection{Langage et bibliothèques}
+
+Le projet est écrit en \textbf{Python} (3.11 ou plus récent, développé avec la version 3.13),
+sous Linux via WSL. Python a été choisi pour sa rapidité de développement, la qualité de ses
+bibliothèques scientifiques, et parce qu'il permet d'écrire NEAT de façon lisible. Sa lenteur
+relative est compensée par le parallélisme (section~\ref{sec:parallele}). Les bibliothèques
+utilisées sont :
+\begin{itemize}
+  \item \textbf{pymunk} \citep{pymunk}, interface Python du moteur physique 2D Chipmunk2D, pour la
+        simulation ;
+  \item \textbf{pygame} \citep{pygame} pour l'affichage et la démonstration interactive ;
+  \item \textbf{NumPy} et \textbf{Matplotlib} pour l'analyse des expériences et les courbes ;
+  \item \textbf{PyYAML} pour lire les fichiers de description des créatures.
+\end{itemize}
+
+NEAT, en revanche, n'utilise aucune bibliothèque : il est écrit entièrement, avec la seule
+bibliothèque standard de Python.
+
+\subsection{Gestion de version}
+
+Le code est versionné avec \textbf{git}. Chaque étape validée fait l'objet d'un commit dont le
+message décrit les changements apportés. Le dépôt, public, est disponible sur \url{\depot}. Il compte 38 commits, du 11 au
+25 novembre 2026.
+
+\subsection{Qualité du code}
+
+Un \code{Makefile} regroupe les commandes courantes. La plus importante est \code{make check},
+lancée avant chaque commit, qui enchaîne trois vérifications :
+\begin{itemize}
+  \item \textbf{ruff}, un analyseur de style et d'erreurs probables (imports inutilisés, pièges
+        classiques de Python, ordre des imports), qui sert aussi de formateur ;
+  \item \textbf{Pyright}, un vérificateur de types statique, qui a détecté plusieurs vraies
+        erreurs (une variable possiblement non définie, une méthode appelée avec un mauvais nombre
+        d'arguments après une modification) ;
+  \item \textbf{pytest}, avec 33 tests : opérations sur les génomes, construction et exécution des
+        réseaux, spéciation, évolution complète sur un petit problème, et construction de chaque
+        créature dans chaque scénario.
+\end{itemize}
+
+Les tests de simulation parcourent automatiquement tous les fichiers du dossier \code{bodies/} et
+tous les scénarios : une nouvelle créature ou un nouveau scénario est donc testé sans écrire de
+nouveau test.
+
+\subsection{Utilisation d'un assistant d'intelligence artificielle}
+
+Le développement a été mené avec l'aide d'un assistant conversationnel
+(Claude, d'Anthropic), utilisé comme un binôme : il proposait le découpage en étapes et du code
+pour chacune, que nous lisions, adaptions, testions et corrigions avant de l'intégrer. Plusieurs
+erreurs ont été trouvées par nos propres tests et nos propres traces (section~\ref{sec:erreurs}).
+Les choix de conception, les expériences et leur interprétation ont été discutés et validés à
+chaque étape.
+
+\section{Estimation du temps passé}
+
+Les dates des commits permettent une estimation du temps de développement, selon la méthode de
+l'outil \code{git-hours} : on additionne les écarts entre commits successifs, en comptant deux
+heures au plus quand l'écart est plus long, ce qui correspond au début d'une nouvelle séance de
+travail. On obtient \textbf{environ 42 heures de développement}. S'y ajoutent la lecture des
+articles, le temps de calcul des expériences, qui tournaient sans intervention, et la rédaction
+de ce rapport.
+
+% ============================================================================
+% chapitres/moteur.tex
+% ============================================================================
+\chapter{Le moteur de simulation}
+\label{chap:moteur}
+
+\section{Architecture générale}
+
+Le code est organisé en trois paquets indépendants, plus quelques modules qui les relient
+(figure~\ref{fig:architecture}) :
+\begin{itemize}
+  \item \code{neat} contient l'algorithme NEAT. Il ne sait rien de la physique : il manipule des
+        génomes et appelle une fonction d'évaluation qu'on lui fournit ;
+  \item \code{sim} contient la simulation physique : lecture des corps, création des créatures,
+        contrôleurs, scénarios. Il ne sait rien de l'affichage ;
+  \item \code{viz} contient l'affichage avec pygame, la démonstration interactive, et les courbes ;
+  \item \code{evaluation}, \code{experiment} et \code{live} font le lien : évaluation en
+        parallèle d'une population, enregistrement des résultats, évolution en direct pour la démo.
+\end{itemize}
+
+Cette séparation a deux avantages concrets. On peut entraîner des créatures sans aucune fenêtre,
+sur tous les processeurs de la machine, puis regarder le résultat ensuite. Et on peut tester NEAT
+seul, sur un problème qui n'a rien à voir avec la physique, comme le XOR.
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[
+      font=\small,
+      pkg/.style={draw, rounded corners=3pt, fill=#1, minimum width=3.4cm, minimum height=1.1cm, align=center},
+      pkg/.default={white},
+      file/.style={draw, rounded corners=2pt, fill=gray!8, minimum width=2.4cm, minimum height=0.7cm, align=center, font=\footnotesize},
+      arr/.style={-{Stealth[length=2.2mm]}, thick, gray!70!black},
+      node distance=1.0cm and 1.7cm]
+    \node[pkg=blue!8] (neat) {\textbf{neat}\\ génomes, mutations,\\ spéciation, réseaux};
+    \node[pkg=green!8, right=of neat] (sim) {\textbf{sim}\\ corps, créatures,\\ scénarios, physique};
+    \node[pkg=orange!10, right=of sim] (viz) {\textbf{viz}\\ rendu, démo,\\ courbes};
+    \node[pkg, below=1.3cm of sim, minimum width=10cm] (glue) {\textbf{evaluation} (parallélisme) \quad \textbf{experiment} (fichiers JSON) \quad \textbf{live} (évolution en direct)};
+    \node[file, above=of sim] (yaml) {\code{bodies/*.yaml}};
+    \node[file, below=of glue] (scripts) {\code{scripts/} : évolution, replay, expériences, analyse};
+    \draw[arr] (sim) -- node[right, font=\footnotesize] {lit} (yaml);
+    \draw[arr] (glue.north -| neat) -- node[left, font=\footnotesize, align=right] {lance\\ l'évolution} (neat);
+    \draw[arr] (glue) -- (sim);
+    \draw[arr] (viz) -- node[below, font=\footnotesize, align=center] {affiche\\ l'état} (sim);
+    \draw[arr] (viz) -- node[right, font=\footnotesize, align=left] {démo :\\ évolution\\ en direct} (glue.north -| viz);
+    \draw[arr] (scripts) -- (glue);
+  \end{tikzpicture}
+  \caption{Architecture de \simsengine. Chaque flèche va d'un module vers un module qu'il utilise :
+  \code{neat} n'utilise aucun autre module, et \code{sim} n'utilise pas l'affichage.}
+  \label{fig:architecture}
+\end{figure}
+
+\section{Décrire une créature}
+\label{sec:yaml}
+
+Le sujet demande un format de description qui permette de créer facilement de nouvelles
+créatures. Nous avons choisi des fichiers \textbf{YAML}, lisibles et modifiables à la main. Un
+corps est une liste de \emph{segments} (des barres rigides) et une liste d'\emph{articulations}
+(des pivots motorisés entre deux segments). Le listing~\ref{lst:yaml} montre un exemple complet.
+
+\begin{lstlisting}[caption={Description d'une créature à deux segments.},label={lst:yaml},float=ht]
+name: Exemple            # nom affiché (facultatif)
+color: [200, 120, 80]    # couleur RVB (facultative)
+
+defaults:                # valeurs par défaut des segments et articulations
+  segment: {width: 0.1, mass: 1.0, friction: 1.0}
+  joint: {min_angle: -60, max_angle: 60, max_torque: 15, max_speed: 570, gain: 25}
+
+segments:                # barres rigides, de « from » à « to » (en mètres)
+  - {name: tete,  from: [0.0, 0.06], to: [0.5, 0.06]}
+  - {name: corps, from: [0.5, 0.06], to: [1.0, 0.06], mass: 2.0}
+
+joints:                  # pivots motorisés entre deux segments
+  - {between: [tete, corps], at: [0.5, 0.06]}
+\end{lstlisting}
+
+Les choix suivants ont guidé ce format :
+\begin{itemize}
+  \item \textbf{des unités physiques réelles} (mètres, kilogrammes, degrés) : les ordres de
+        grandeur restent intuitifs, et on peut raisonner sur les forces ;
+  \item \textbf{une section de valeurs par défaut}, que chaque segment ou articulation peut
+        remplacer : un corps régulier, comme le serpent, se décrit en quelques lignes ;
+  \item \textbf{des butées exprimées par rapport à la pose du fichier} : un angle de 0 correspond
+        à la position dessinée, ce qui est plus naturel qu'un angle absolu ;
+  \item \textbf{une validation au chargement} : un segment inconnu, un nom en double ou des
+        butées incohérentes produisent un message d'erreur clair, qui indique le fichier et
+        l'entrée fautive.
+\end{itemize}
+
+Il suffit de déposer un fichier dans le dossier \code{bodies/} pour que la créature apparaisse
+dans la démonstration, dans les expériences et dans les tests.
+
+\section{La simulation physique}
+
+\subsection{Le monde}
+
+Le monde est un espace pymunk avec une gravité de $9{,}81~\text{m/s}^2$ et un sol plat, dont la
+surface est en $y = 0$. Chaque segment est un corps rigide de forme rectangulaire (longueur
+$\times$ épaisseur), dont le moment d'inertie est calculé à partir de sa masse et de ses
+dimensions. Les segments d'une même créature ne se heurtent pas entre eux : en vue de profil,
+les deux jambes d'un bipède doivent pouvoir se croiser.
+
+Deux réglages ont été nécessaires pour obtenir une simulation crédible à l'échelle de nos
+créatures :
+\begin{itemize}
+  \item la tolérance d'interpénétration de pymunk (\code{collision\_slop}) est réglée à 2~mm. Avec
+        la valeur par défaut, prévue pour des unités en pixels, les créatures s'enfonçaient
+        d'une dizaine de centimètres dans le sol ;
+  \item le sol est épais de 10~cm, et non une simple ligne : un segment rapide ne peut pas le
+        traverser entre deux pas de calcul. Il est placé de sorte que sa surface soit exactement
+        en $y = 0$, ce qui simplifie la description des corps.
+\end{itemize}
+
+\subsection{Les articulations motorisées}
+
+Chaque articulation combine trois contraintes de pymunk :
+\begin{itemize}
+  \item un \textbf{pivot} (\code{PivotJoint}) qui relie les deux segments en un point ;
+  \item des \textbf{butées} (\code{RotaryLimitJoint}) qui limitent l'angle relatif. Pymunk exprime
+        ces butées par rapport à l'angle relatif des deux corps à leur création, il a donc fallu
+        les décaler de l'angle de repos pour qu'elles correspondent à celles du fichier ;
+  \item un \textbf{moteur} (\code{SimpleMotor}) qui impose une vitesse de rotation relative, avec
+        un couple maximal \code{max\_torque}.
+\end{itemize}
+
+Le contrôleur ne commande pas directement le moteur : il donne un \emph{angle cible}
+$\theta^\ast$. Un asservissement proportionnel calcule la vitesse demandée au moteur :
+\begin{equation}
+  \omega = \operatorname{borne}\big(k\,(\theta^\ast - \theta),\ -\omega_{\max},\ \omega_{\max}\big)
+\end{equation}
+où $\theta$ est l'angle actuel, $k$ le gain et $\omega_{\max}$ la vitesse maximale du moteur.
+Le moteur applique alors le couple nécessaire, sans dépasser \code{max\_torque}. Ce schéma rend
+les articulations souples : sous une forte charge, le moteur n'atteint pas sa cible, comme un
+muscle trop faible.
+
+\subsection{Le pas de temps}
+
+Le contrôleur prend une décision 60 fois par seconde ($\Delta t = 1/60$~s). La physique, elle,
+avance par \textbf{quatre sous-pas} de $1/240$~s pour chaque décision. Sans ces sous-pas, les
+mouvements brusques écartaient les segments au niveau des pivots, jusqu'à 16 à 23~cm, et
+l'évolution apprenait à exploiter ces articulations déboîtées pour avancer
+(section~\ref{sec:failles}). Une épreuve dure 10~secondes, soit 600 décisions et 2~400 pas de
+physique.
+
+\section{Capteurs et commandes}
+\label{sec:capteurs}
+
+À chaque décision, le réseau de neurones reçoit un vecteur d'entrées :
+\begin{itemize}
+  \item l'\textbf{angle de chaque articulation}, ramené entre $-1$ (butée minimale) et $+1$ (butée
+        maximale) ;
+  \item pour chaque segment, \textbf{s'il touche le sol} (1) ou non (0), ce qui est détecté à
+        partir des contacts calculés par pymunk ;
+  \item des \textbf{capteurs propres au scénario}, par exemple la direction de la nourriture ;
+  \item une \textbf{horloge} : $\sin(2\pi f t)$ et $\cos(2\pi f t)$ avec $f = 2$~Hz.
+\end{itemize}
+
+L'horloge mérite une explication. Un réseau sans boucle, comme ceux que nous construisons
+(section~\ref{sec:reseau}), n'a pas de mémoire : sa sortie ne dépend que de ses entrées du moment.
+Une créature immobile, posée à plat, recevrait toujours les mêmes entrées et produirait toujours
+les mêmes commandes : elle ne pourrait jamais démarrer un mouvement périodique. L'horloge joue le
+rôle d'un générateur de rythme \citep{ijspeert2008cpg}, que le réseau peut utiliser, transformer
+ou ignorer.
+
+Le réseau produit une valeur entre 0 et 1 par articulation, convertie en une commande $c$ entre
+$-1$ et $+1$, puis en un angle cible entre les butées :
+\begin{equation}
+  \theta^\ast = \frac{\theta_{\min} + \theta_{\max}}{2} + c \cdot \frac{\theta_{\max} - \theta_{\min}}{2}
+\end{equation}
+Grâce à cette normalisation, le même réseau fonctionne quelles que soient les butées des
+articulations. Une conséquence, qu'il faut connaître quand on dessine une créature : une commande
+nulle place l'articulation au \emph{milieu} de ses butées, et non dans la pose du fichier.
+
+\section{Les scénarios}
+\label{sec:scenarios}
+
+Un scénario définit le monde, les objets qu'il contient, les capteurs supplémentaires et la
+fitness. Tous les scénarios dérivent d'une classe de base \code{Scenario}, dont les méthodes
+sont appelées par la simulation aux moments clés (tableau~\ref{tab:hooks}). Ajouter un scénario
+revient à écrire une classe qui redéfinit les méthodes utiles, et à l'enregistrer dans un
+dictionnaire : la démonstration, les expériences et les tests le prennent alors en compte.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{>{\ttfamily}l p{9.5cm}}
+    \toprule
+    \normalfont\textbf{Méthode} & \textbf{Rôle} \\
+    \midrule
+    variants() & les épreuves sur lesquelles une créature est évaluée \\
+    create\_world(), setup() & construire le monde, puis y placer les objets une fois la créature créée \\
+    apply\_forces() & forces extérieures, appliquées à chaque sous-pas (eau, freinage du ballon\dots) \\
+    extra\_inputs() & capteurs propres au scénario \\
+    update() & ce qui se passe après chaque pas (manger, être rattrapé\dots) \\
+    finished() & arrêter l'épreuve avant la fin \\
+    fitness(), combine() & note d'une épreuve, puis note globale à partir des épreuves \\
+    hud\_stats() & informations affichées pendant un replay \\
+    \bottomrule
+  \end{tabular}
+  \caption{Méthodes de la classe \code{Scenario}. Chacune a un comportement par défaut : un scénario
+  ne redéfinit que celles dont il a besoin.}
+  \label{tab:hooks}
+\end{table}
+
+Les cinq scénarios sont résumés dans le tableau~\ref{tab:scenarios} et illustrés par la
+figure~\ref{fig:scenarios}.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{l c p{3.3cm} p{6.4cm}}
+    \toprule
+    \textbf{Scénario} & \textbf{Épreuves} & \textbf{Capteurs en plus} & \textbf{Fitness} \\
+    \midrule
+    Marche & 1 & aucun & distance parcourue vers la droite (m) \\
+    Nage & 1 & aucun & distance parcourue vers la droite, dans l'eau (m) \\
+    Nourriture & 2 & direction et proximité de la boule & boules mangées + progression vers la suivante ; moyenne des deux épreuves \\
+    Ballon & 2 & position et vitesse du ballon & distance parcourue par le ballon dans la bonne direction + bonus d'approche ; \textbf{minimum} des deux épreuves \\
+    Rocher & 1 & avance sur le rocher, vitesse du rocher & temps de survie (s, 10 au maximum) \\
+    \bottomrule
+  \end{tabular}
+  \caption{Les cinq scénarios. Une épreuve dure 10~s.}
+  \label{tab:scenarios}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{scenario_walk.png}
+    \caption{Marche}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{scenario_swim.png}
+    \caption{Nage}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{scenario_food.png}
+    \caption{Nourriture}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{scenario_ball.png}
+    \caption{Ballon}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{scenario_rock.png}
+    \caption{Rocher, au moment où il rattrape la créature}
+  \end{subfigure}
+  \caption{Les cinq scénarios, avec des contrôleurs non entraînés.}
+  \label{fig:scenarios}
+\end{figure}
+
+\subsection{Marche}
+
+C'est le scénario de référence : la créature doit aller le plus loin possible vers la droite en
+10~secondes. La fitness est le déplacement horizontal du centre de la créature (moyenne des
+centres de ses segments).
+
+\subsection{Nage}
+
+Le monde n'a ni sol ni gravité. L'eau est modélisée par une traînée appliquée à chaque segment,
+proportionnelle à sa vitesse, mais \textbf{beaucoup plus forte en travers du segment que dans son
+axe} : un coefficient de 20 perpendiculairement contre 2 dans l'axe, auxquels s'ajoute un
+freinage de la rotation. Cette anisotropie est indispensable. Avec une traînée identique dans
+toutes les directions, une ondulation pousse autant l'eau vers l'avant que vers l'arrière, et la
+créature fait du sur-place. C'est l'asymétrie qui permet à une onde parcourant le corps de
+propulser la créature, comme un poisson ou une anguille.
+
+\subsection{Nourriture}
+
+Une boule de nourriture apparaît à 2~m de la créature. Quand la créature s'en approche à moins de
+30~cm, la boule est mangée et la suivante apparaît \textbf{de l'autre côté}. La créature reçoit
+deux capteurs : la direction de la boule ($\pm 1$) et sa proximité. La fitness est le nombre de
+boules mangées, plus la progression vers la boule en cours. Une créature est évaluée sur deux
+épreuves : la première boule à droite, puis à gauche. Une créature qui fonce toujours du même côté
+ne peut donc réussir que la moitié, et doit apprendre à utiliser ses capteurs.
+
+\subsection{Ballon}
+
+Un ballon est posé à 1~m de l'extrémité de la créature, à droite ou à gauche selon l'épreuve, et
+il faut le pousser dans la direction où il se trouve. Le ballon freine en roulant, comme sur de
+l'herbe : un seul coup de pied ne suffit pas, il faut l'accompagner. La créature sent la position
+et la vitesse du ballon. La fitness est la distance parcourue par le ballon dans la bonne
+direction, plus un petit bonus (0,5 au maximum) si la créature s'en est approchée. Sans ce bonus,
+toutes les créatures qui ne touchent pas le ballon auraient la même note, et l'évolution n'aurait
+aucune piste au début.
+
+La note globale est le \textbf{minimum} des deux épreuves, et non leur moyenne. Avec la moyenne,
+le bipède avait appris à pousser le ballon très loin vers la gauche, à reculons, et à ignorer
+l'épreuve de droite : une seule allure suffisait pour obtenir une bonne moyenne. Le minimum
+oblige la créature à réussir les deux.
+
+\subsection{Rocher}
+
+Un rocher d'1,2~m de haut part 1,5~m derrière la créature et roule vers elle en accélérant, comme
+s'il dévalait une pente : de 0,3~m/s au départ à 3,3~m/s au bout de 10~s. L'épreuve s'arrête dès
+qu'il touche la créature, et la fitness est le temps de survie. La créature sent son avance sur le
+rocher et la vitesse de celui-ci. Ce scénario récompense une autre qualité que la marche : il faut
+démarrer vite et tenir une allure croissante, un départ lent étant immédiatement fatal.
+
+Techniquement, le rocher est un corps \emph{kinématique} : sa vitesse est imposée, et rien ne peut
+le freiner, mais il entre quand même en collision avec la créature, ce qui permet de détecter le
+contact. Sa vitesse est calculée à partir de la distance parcourue $d$, par la relation
+$v^2 = v_0^2 + 2ad$ d'un mouvement uniformément accéléré : elle ne dépend pas du temps, qui n'est
+pas connu au moment où les forces sont appliquées.
+
+\section{Évaluation en parallèle}
+\label{sec:parallele}
+
+Évaluer une population de 150 créatures demande 150 simulations de 10~secondes, voire 300 pour les
+scénarios à deux épreuves. En Python, une simulation prend de l'ordre d'une fraction de seconde :
+une évolution de 30 générations sur un seul cœur prendrait plusieurs minutes. Or les évaluations
+d'une génération sont indépendantes : c'est un cas idéal pour le parallélisme.
+
+La classe \code{Evaluator} crée un groupe de processus (\code{multiprocessing.Pool}) au début de
+l'évolution. Chaque processus reçoit une fois pour toutes le corps et le scénario, puis on lui
+envoie des génomes à évaluer, et il renvoie leurs fitness. Les processus sont créés avec la
+méthode \code{forkserver}, plus sûre que \code{fork} quand le programme principal utilise des
+fils d'exécution, ce qui est le cas de l'évolution en direct de la démonstration. Sous WSL, il a
+aussi fallu autoriser la machine virtuelle à utiliser plus de processeurs : elle n'en voyait que
+4 sur les 16 de la machine. Avec 12 processus, une évolution du bipède en marche sur 20 générations prend environ 15~secondes.
+
+Les évolutions restent \textbf{déterministes} : avec la même graine, on obtient exactement le même
+champion, quel que soit le nombre de processus, puisque seule l'évaluation est parallélisée et que
+toutes les décisions aléatoires de NEAT sont prises par le processus principal.
+
+\section{Enregistrement des résultats}
+
+Chaque évolution est enregistrée dans un fichier JSON qui contient le génome du champion, les
+statistiques de chaque génération (meilleure fitness, fitness moyenne, nombre d'espèces, seuil de
+compatibilité, nombre de neurones cachés du meilleur) et les informations nécessaires pour
+recréer la simulation (créature, scénario, graine). Ces fichiers servent à la fois au replay, à la
+démonstration et à l'analyse des expériences.
+
+% ============================================================================
+% chapitres/neat.tex
+% ============================================================================
+\chapter{Implémentation de NEAT}
+\label{chap:neat}
+
+Ce chapitre décrit notre implémentation de NEAT, écrite sans bibliothèque. Elle suit l'article
+original \citep{stanley2002neat}, à quelques adaptations près, signalées au fil du texte. Tous les
+paramètres sont regroupés dans une classe de configuration, et leurs valeurs par défaut sont
+données en annexe~\ref{annexe:parametres}.
+
+\section{Le génome}
+
+Un génome contient deux dictionnaires de gènes :
+\begin{itemize}
+  \item les \textbf{gènes de nœuds}, identifiés par un numéro et un type : entrée, biais (une
+        entrée qui vaut toujours 1), caché ou sortie ;
+  \item les \textbf{gènes de connexions}, identifiés par leur \textbf{numéro d'innovation}. Chacun
+        relie un nœud source à un nœud destination, porte un poids, et peut être activé ou
+        désactivé.
+\end{itemize}
+
+Le génome initial est minimal : chaque entrée, ainsi que le biais, est reliée à chaque sortie,
+avec un poids tiré selon une loi normale $\mathcal{N}(0, 1)$. Il n'y a aucun neurone caché.
+
+\section{Les numéros d'innovation}
+
+Un registre unique, partagé par toute l'évolution, attribue les numéros :
+\begin{itemize}
+  \item à une \textbf{connexion}, identifiée par son couple (source, destination) : la première
+        fois qu'une connexion entre deux nœuds apparaît, elle reçoit un nouveau numéro ; si la même
+        connexion apparaît plus tard dans un autre génome, elle reçoit le même ;
+  \item à un \textbf{nœud créé en coupant une connexion}, identifié par l'innovation de la
+        connexion coupée : deux génomes qui coupent la même connexion créent le même nœud.
+\end{itemize}
+
+Sans cette seconde règle, deux génomes qui ont subi exactement la même mutation auraient des
+nœuds de numéros différents, et toutes leurs connexions ultérieures seraient considérées comme
+différentes. La spéciation les séparerait à tort, et le croisement ne pourrait pas les aligner.
+
+\section{Les mutations}
+
+Chaque enfant subit trois types de mutations, chacune avec sa probabilité :
+\begin{description}
+  \item[Mutation des poids] (probabilité 0,8). Chaque poids est perturbé par un bruit gaussien
+        (dans 90~\% des cas) ou remplacé par un nouveau poids aléatoire (dans 10~\% des cas).
+        Les poids sont bornés à $[-8, 8]$.
+  \item[Ajout de connexion] (probabilité 0,1). On tire au hasard une paire de nœuds non encore
+        reliés. Comme nos réseaux doivent rester sans boucle (section~\ref{sec:reseau}), on refuse
+        toute connexion qui créerait un cycle, ce qu'on vérifie par un parcours du graphe depuis
+        la destination. On fait jusqu'à 20 tentatives.
+  \item[Ajout de nœud] (probabilité 0,03). On coupe une connexion active $A \to B$ en
+        $A \to N \to B$ : l'ancienne connexion est désactivée, $A \to N$ reçoit le poids 1 et
+        $N \to B$ l'ancien poids. Le signal suit ainsi presque le même chemin qu'avant, et la
+        mutation perturbe peu le comportement.
+\end{description}
+
+\section{Du génome au réseau}
+\label{sec:reseau}
+
+Un génome est transformé en un réseau exécutable \emph{sans boucle} (\emph{feed-forward}). On
+calcule d'abord un ordre d'évaluation des nœuds par un parcours en profondeur à partir des
+sorties : un nœud n'est ajouté qu'après toutes ses sources. Les nœuds qui ne mènent à aucune
+sortie sont ainsi ignorés. Pour activer le réseau, on fixe les valeurs des entrées et du biais,
+puis on calcule chaque nœud dans cet ordre, avec la sigmoïde \enquote{raidie} de l'article :
+\begin{equation}
+  \sigma(x) = \frac{1}{1 + e^{-4{,}9\,x}}
+\end{equation}
+
+Nous avons choisi des réseaux sans boucle par simplicité : leur évaluation est directe, et
+l'horloge fournie en entrée (section~\ref{sec:capteurs}) remplace la mémoire qu'apporteraient des
+connexions récurrentes. Autoriser les boucles est une perspective naturelle
+(section~\ref{sec:perspectives}).
+
+\section{Distance et spéciation}
+
+La distance entre deux génomes suit l'équation~\eqref{eq:distance} de l'article. On parcourt
+l'union des numéros d'innovation des deux génomes :
+\begin{itemize}
+  \item un gène présent dans les deux est \emph{commun}, et on accumule l'écart de leurs poids ;
+  \item un gène absent de l'autre génome est \emph{en excès} s'il dépasse le plus grand numéro de
+        l'autre, et \emph{disjoint} sinon.
+\end{itemize}
+Comme le recommande l'article, on ne divise pas par $N$ quand les deux génomes ont moins de 20
+gènes. Les coefficients valent $c_1 = c_2 = 1$ et $c_3 = 0{,}4$.
+
+À chaque génération, chaque génome est comparé au représentant de chaque espèce existante, et
+rejoint la première dont il est assez proche ; sinon, il fonde une nouvelle espèce. Les espèces
+vides disparaissent, et chaque espèce tire au hasard un nouveau représentant parmi ses membres.
+
+\subsection{Un seuil de compatibilité adaptatif}
+
+Avec le seuil fixe de l'article ($\delta_t = 3$), nous avons constaté que nos populations ne
+formaient souvent qu'\emph{une seule espèce}. Nous avons donc ajouté un \textbf{seuil adaptatif},
+une variante courante de NEAT : à chaque génération, le seuil baisse de 0,1 s'il y a moins de
+8 espèces, et monte de 0,1 s'il y en a plus, sans descendre sous 0,1. Le chapitre~\ref{chap:experiences}
+montre que ce choix pose une question intéressante sur nos créatures.
+
+\section{Sélection et reproduction}
+
+La reproduction suit les étapes suivantes.
+\begin{enumerate}
+  \item \textbf{Stagnation.} Une espèce dont la meilleure fitness n'a pas progressé depuis
+        15 générations disparaît, sauf si elle fait partie des 2 meilleures espèces.
+  \item \textbf{Partage de fitness.} La fitness ajustée d'une espèce est la moyenne des fitness
+        de ses membres : une grande espèce ne reçoit donc pas plus de descendants du seul fait de sa
+        taille. Les fitness pouvant être négatives (une créature qui recule), on les décale
+        d'abord, si besoin, pour que la plus basse soit nulle.
+  \item \textbf{Répartition des descendants.} Chaque espèce reçoit un nombre de descendants
+        proportionnel à sa fitness ajustée. Les nombres obtenus n'étant pas entiers, on attribue
+        les places restantes aux plus grandes parties décimales, pour que la population garde
+        exactement sa taille de 150.
+  \item \textbf{Élitisme.} Dans une espèce de plus de 5 membres, le meilleur individu est recopié
+        tel quel dans la génération suivante.
+  \item \textbf{Sélection des parents.} Seuls les 20~\% meilleurs membres de chaque espèce peuvent
+        se reproduire.
+  \item \textbf{Croisement ou copie.} Dans 75~\% des cas, un enfant naît du croisement de deux
+        parents de la même espèce ; sinon, il est une copie d'un seul parent. Dans les deux cas,
+        il subit ensuite les mutations.
+\end{enumerate}
+
+Le \textbf{croisement} aligne les gènes des deux parents par numéro d'innovation. Un gène commun
+est hérité de l'un ou l'autre parent au hasard ; les gènes en excès et disjoints sont hérités du
+parent le plus performant. Un gène désactivé chez un parent a 75~\% de chances de rester désactivé
+chez l'enfant.
+
+\section{La boucle d'évolution}
+
+La classe \code{Population} enchaîne ces étapes :
+\begin{enumerate}
+  \item créer 150 génomes initiaux ;
+  \item à chaque génération : évaluer tous les génomes avec la fonction fournie, mettre à jour le
+        champion, ranger les génomes en espèces, ajuster le seuil, puis produire la génération
+        suivante ;
+  \item s'arrêter après un nombre fixé de générations, ou quand un critère d'arrêt est atteint.
+\end{enumerate}
+
+La fonction d'évaluation est un simple paramètre : la même classe sert pour le XOR (une fonction
+qui teste quatre entrées) et pour les créatures (un \code{Evaluator} qui lance les simulations en
+parallèle). Un rappel optionnel, appelé après chaque génération, permet de suivre l'évolution :
+c'est ainsi que la démonstration affiche une évolution en direct (section~\ref{sec:live}).
+
+Toutes les décisions aléatoires utilisent un générateur initialisé par une \textbf{graine} : une
+évolution est entièrement reproductible.
+
+\section{Validation sur XOR}
+\label{sec:xor}
+
+Avant de brancher NEAT sur les créatures, nous l'avons validé sur le problème du XOR, utilisé
+dans l'article original. Ce problème est intéressant parce qu'il est \emph{impossible} sans neurone
+caché : un réseau minimal ne peut pas le résoudre, et NEAT doit donc inventer de la structure.
+La fitness est celle de l'article : $(4 - \sum |y - \hat y|)^2$, qui vaut 16 pour un réseau
+parfait. Le problème est considéré comme résolu quand les quatre sorties sont du bon côté de 0,5.
+
+Sur 20 évolutions avec des graines différentes, NEAT résout le XOR \textbf{à chaque fois}, en
+moins de 300 générations (tableau~\ref{tab:xor}). Le seuil adaptatif le résout plus vite que le
+seuil fixe, avec des réseaux plus petits.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{l c c c c}
+    \toprule
+    \textbf{Seuil} & \textbf{Réussites} & \textbf{Générations, moyenne} & \textbf{médiane} & \textbf{Neurones cachés} \\
+    \midrule
+    adaptatif & 20 / 20 & 29,1 & 24 & 2,65 \\
+    fixe (3,0) & 20 / 20 & 37,2 & 32 & 3,55 \\
+    \bottomrule
+  \end{tabular}
+  \caption{NEAT sur XOR, 20 évolutions par condition (\code{python -m scripts.run\_xor 20}).}
+  \label{tab:xor}
+\end{table}
+
+Cette validation a aussi été notre principal outil de débogage, comme le montre la section
+suivante.
+
+\section{Erreurs trouvées en cours de route}
+\label{sec:erreurs}
+
+Deux erreurs dans notre implémentation de NEAT méritent d'être racontées, parce qu'elles ne
+provoquaient aucun plantage : l'algorithme tournait, mais moins bien.
+\begin{itemize}
+  \item \textbf{Un compteur d'innovations qui n'avançait pas.} Une faute de frappe (\code{=+ 1}
+        au lieu de \code{+= 1}) réaffectait la valeur 1 au compteur au lieu de l'incrémenter. Des
+        connexions différentes recevaient donc le même numéro, et certaines disparaissaient lors
+        de la construction des génomes. C'est en affichant un génome après quelques mutations, et en
+        constatant qu'il manquait des connexions, que l'erreur a été repérée.
+  \item \textbf{Une stagnation mal mesurée.} La mise à jour de la stagnation calculait la meilleure
+        fitness d'une espèce sans l'enregistrer. Chaque espèce semblait donc ne jamais progresser,
+        et disparaissait au bout de 15 générations, même si elle s'améliorait. L'erreur a été
+        trouvée en traçant, génération par génération, une évolution sur XOR : des espèces
+        prometteuses disparaissaient sans raison apparente.
+\end{itemize}
+
+Ces deux cas illustrent une difficulté propre aux algorithmes stochastiques : une erreur ne se
+voit pas forcément dans le résultat, puisque l'évolution compense en partie. Seules des traces
+détaillées et des tests sur des cas simples permettent de la débusquer.
+
+% ============================================================================
+% chapitres/creatures-visualisation.tex
+% ============================================================================
+\chapter{Créatures et visualisation}
+\label{chap:creatures}
+
+\section{Les cinq créatures}
+
+Cinq créatures ont été conçues, de la plus simple à la plus difficile à contrôler
+(figure~\ref{fig:creatures} et tableau~\ref{tab:creatures}). Chacune n'est qu'un fichier YAML :
+aucune n'a demandé de modifier le code du moteur.
+
+\begin{figure}[ht]
+  \centering
+  \begin{subfigure}{0.32\textwidth}
+    \includegraphics[width=\linewidth]{creature_worm.png}
+    \caption{Ver}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\textwidth}
+    \includegraphics[width=\linewidth]{creature_snake.png}
+    \caption{Serpent}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\textwidth}
+    \includegraphics[width=\linewidth]{creature_quadruped.png}
+    \caption{Quadrupède}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.32\textwidth}
+    \includegraphics[width=\linewidth]{creature_hopper.png}
+    \caption{Sauteur}
+  \end{subfigure}\qquad
+  \begin{subfigure}{0.32\textwidth}
+    \includegraphics[width=\linewidth]{creature_biped.png}
+    \caption{Bipède}
+  \end{subfigure}
+  \caption{Les cinq créatures dans leur pose de départ. Les points blancs sont les articulations ;
+  la règle graduée en mètres donne l'échelle.}
+  \label{fig:creatures}
+\end{figure}
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{l c c c c c}
+    \toprule
+    \textbf{Créature} & \textbf{Segments} & \textbf{Articulations} & \textbf{Masse (kg)} &
+    \textbf{Entrées / sorties}\textsuperscript{*} & \textbf{Gain} \\
+    \midrule
+    Ver        & 4 & 3 & 4,0 &  9 / 3 & 25 \\
+    Serpent    & 8 & 7 & 3,2 & 17 / 7 & 25 \\
+    Quadrupède & 5 & 4 & 6,0 & 11 / 4 &  8 \\
+    Sauteur    & 5 & 4 & 5,8 & 11 / 4 &  8 \\
+    Bipède     & 7 & 6 & 7,8 & 15 / 6 &  8 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Caractéristiques des créatures. \textsuperscript{*}Taille du réseau dans le scénario de
+  marche : angles, contacts et horloge ; les autres scénarios ajoutent leurs propres capteurs.}
+  \label{tab:creatures}
+\end{table}
+
+\paragraph{Le ver} est la première créature : quatre segments posés à plat, reliés par trois
+articulations. Il ne peut avancer qu'en ondulant ou en rampant, et sert de cas de référence.
+
+\paragraph{Le serpent} est un ver plus long et plus fin : 8 segments et 7 articulations. Il teste
+NEAT avec un réseau plus grand (17 entrées, 7 sorties). Une limite de la vue de profil apparaît
+ici : un vrai serpent avance en ondulant \emph{latéralement}, dans le plan du sol, ce que notre
+monde en 2D ne représente pas. Sur terre, le serpent se cabre et bascule par-dessus lui-même ; dans
+l'eau, en revanche, son corps long fait passer une onde très efficacement.
+
+\paragraph{Le quadrupède} a un tronc et deux pattes visibles de profil, une avant et une arrière,
+chacune avec une cuisse et un tibia. C'est lui qui a révélé les problèmes de vibration des
+moteurs : avec le gain du ver (25), ses articulations oscillaient autour de leur cible et faisaient
+glisser le corps sur le sol. Un gain de 8 a supprimé ces vibrations.
+
+\paragraph{Le sauteur} n'a qu'une jambe (cuisse, tibia, pied), un tronc penché vers l'avant et une
+longue queue. Une première version, avec une queue en l'air servant de simple contrepoids,
+tombait dès le départ. Dans la version finale, la queue touche le sol, comme celle d'un kangourou :
+le pied et la queue forment deux appuis, et le corps tient au repos. Avec une seule jambe, la
+créature ne peut pas marcher : elle doit avancer par bonds.
+
+\paragraph{Le bipède} a un tronc droit et deux jambes complètes (cuisse, tibia, pied). Les butées
+suivent l'anatomie : la hanche va de $-45$\textdegree{} à $+60$\textdegree{}, et le genou ne se plie que vers
+l'arrière. C'est la créature la plus instable, puisqu'elle doit éviter de tomber.
+
+\section{Le rendu}
+
+Le rendu utilise pygame. Le sujet demandait un rendu \enquote{simple mais lisible} ; nous avons
+cherché à le rendre aussi agréable, pour que la démonstration donne envie de regarder les
+créatures :
+\begin{itemize}
+  \item les segments sont dessinés comme des capsules colorées, avec un contour, un reflet et une
+        ombre portée au sol, et un tracé anticrénelé ;
+  \item le décor a plusieurs plans de collines qui défilent à des vitesses différentes (effet de
+        parallaxe), ce qui donne une impression de profondeur et rend le mouvement lisible ;
+  \item une règle graduée en mètres sur le sol donne l'échelle et la distance parcourue ;
+  \item la caméra suit la créature avec un léger retard, pour éviter les à-coups ;
+  \item des particules soulignent les événements : poussière derrière le rocher, gerbe de particules et
+        \enquote{+1} quand une boule de nourriture est mangée ;
+  \item chaque scénario a son ambiance : fond bleu et bulles pour l'eau, ballon de football dont
+        les pièces tournent avec lui, rocher fissuré.
+\end{itemize}
+
+Une \textbf{vue de débogage} (touche D) remplace ce rendu par les formes physiques réelles de
+pymunk (figure~\ref{fig:demo}d). Elle a été précieuse pour vérifier que le dessin correspondait
+bien à la simulation, et pour comprendre certains comportements étranges.
+
+\section{La démonstration interactive}
+\label{sec:live}
+
+La démonstration (\code{make demo}) est le livrable visible du projet
+(figure~\ref{fig:demo}). Elle comporte trois écrans.
+
+\begin{description}
+  \item[Le menu] permet de choisir une créature et un scénario. Une carte résume le champion
+        enregistré pour cette combinaison : sa fitness, le nombre de générations, la graine, et une
+        petite courbe de progression.
+  \item[Le replay] rejoue le champion sur chaque épreuve du scénario, en boucle. Un panneau
+        affiche les informations utiles (temps, distance, boules mangées, avance sur le
+        rocher\dots). On peut mettre en pause, ralentir, recommencer ou passer en vue de
+        débogage.
+  \item[L'évolution en direct] lance une évolution NEAT en arrière-plan, et montre à tout instant
+        le meilleur individu trouvé jusqu'ici. Un bandeau annonce chaque nouveau champion, et une
+        courbe montre la progression de la meilleure fitness et de la fitness moyenne,
+        génération après génération. À la fin, ou quand on quitte, le champion est enregistré.
+\end{description}
+
+L'évolution en direct demande de faire deux choses à la fois : l'affichage doit rester fluide
+(60 images par seconde) pendant que l'évolution calcule. L'évolution tourne donc dans un
+\emph{fil d'exécution} séparé, qui lui-même répartit les simulations sur les processeurs. Après
+chaque génération, ce fil publie le meilleur génome et l'historique, protégés par un verrou ;
+l'affichage vient les lire quand il en a besoin. Le replay change de champion au début de
+l'épreuve suivante, pour ne pas interrompre un mouvement en cours.
+
+Tout se fait au clavier \emph{ou} à la souris. Pygame ne fournit pas de boutons : il dessine des
+pixels et signale un clic à une position donnée. Nous avons adopté le principe de
+l'\emph{interface en mode immédiat} : à chaque image, chaque élément cliquable s'inscrit dans une
+liste au moment où il est dessiné, avec son rectangle et l'action à déclencher. Un clic déclenche
+l'action de l'élément sous la souris. Un élément qui n'est plus dessiné n'est plus cliquable, sans
+qu'il faille rien tenir à jour.
+
+\begin{figure}[ht]
+  \centering
+  \begin{subfigure}{0.49\textwidth}
+    \includegraphics[width=\linewidth]{demo_menu.png}
+    \caption{Le menu : choix de la créature et du scénario, et carte du champion enregistré.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\textwidth}
+    \includegraphics[width=\linewidth]{demo_live.png}
+    \caption{L'évolution en direct : progression, courbes et annonce d'un nouveau champion.}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.49\textwidth}
+    \includegraphics[width=\linewidth]{demo_replay.png}
+    \caption{Le replay d'un champion.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\textwidth}
+    \includegraphics[width=\linewidth]{demo_debug.png}
+    \caption{La même scène en vue de débogage.}
+  \end{subfigure}
+  \caption{La démonstration interactive.}
+  \label{fig:demo}
+\end{figure}
+
+\section{Les courbes d'évolution}
+
+Deux outils permettent de suivre la progression de l'évolution, comme le demandait le sujet :
+\begin{itemize}
+  \item \code{scripts/plot\_run.py} trace, pour une évolution, la meilleure fitness et la fitness
+        moyenne au fil des générations, ainsi que le nombre d'espèces ;
+  \item \code{scripts/analyze\_experiments.py} produit les figures des expériences
+        (chapitre~\ref{chap:experiences}) : courbes moyennes sur plusieurs graines avec leur
+        dispersion, pour chaque créature et chaque scénario.
+\end{itemize}
+
+% ============================================================================
+% chapitres/experiences.tex
+% ============================================================================
+\chapter{Expériences et résultats}
+\label{chap:experiences}
+
+Une évolution isolée ne prouve pas grand-chose : NEAT est un algorithme aléatoire, et une graine
+favorable peut donner un excellent champion, une autre un champion médiocre. Pour tirer des
+conclusions, nous avons donc lancé des campagnes d'évolutions sur plusieurs graines, et comparé
+les moyennes. Ce chapitre présente le protocole, deux questions étudiées (NEAT apporte-t-il
+quelque chose par rapport à une méthode naïve ? la spéciation aide-t-elle ?), puis les
+comportements observés et les failles du simulateur exploitées par l'évolution.
+
+\section{Protocole}
+\label{sec:protocole}
+
+\paragraph{Budget.} Chaque évolution compte 150 individus et dure 30 générations, soit
+\textbf{4~500 évaluations}. Une évaluation regroupe toutes les épreuves du scénario.
+
+\paragraph{Graines.} Chaque configuration est lancée sur plusieurs graines : 3 par combinaison
+créature $\times$ scénario pour la comparaison avec la référence naïve, et 5 pour l'étude de la
+spéciation. Avec la même graine, deux conditions NEAT partent exactement de la même population
+initiale : seule la condition étudiée diffère, ce qui permet une comparaison \emph{appariée},
+graine par graine.
+
+\paragraph{Mesures.} Pour chaque évolution, on retient la \emph{meilleure fitness trouvée
+jusqu'ici} à chaque génération, c'est-à-dire le maximum cumulé : c'est la fitness du champion qui
+serait enregistré si l'on s'arrêtait là. Les figures montrent sa moyenne sur les graines, avec une
+bande de $\pm 1$ écart-type (écart-type d'échantillon). Les tableaux donnent la fitness finale.
+
+\paragraph{Outils.} Le script \code{run\_experiments.py} lance toute une grille d'évolutions,
+enregistre chacune dans un fichier, et reprend là où il s'était arrêté s'il est interrompu. Le
+script \code{analyze\_experiments.py} produit les figures, un tableau CSV et les comparaisons
+graine par graine. Les commandes \code{make experiments}, \code{make speciation} et \code{make
+analyze} permettent de reproduire tous les résultats de ce chapitre.
+
+\section{NEAT contre une référence naïve}
+\label{sec:sinus}
+
+\subsection{La référence : des sinus tirés au hasard}
+
+Pour savoir si NEAT apporte réellement quelque chose, il faut le comparer à une méthode simple. Nous
+avons choisi un \textbf{contrôleur sinusoïdal}, qui envoie à l'articulation $i$ la commande
+\begin{equation}
+  c_i(t) = a \sin(2\pi f t - i\varphi)
+\end{equation}
+Ce contrôleur n'a que trois paramètres : l'amplitude $a$, la fréquence $f$ et le décalage de phase
+$\varphi$ entre articulations voisines, qui fait parcourir une onde le long du corps. Il ignore
+complètement ses capteurs. C'est une version minimale des générateurs de rythme
+\citep{ijspeert2008cpg}.
+
+Ses paramètres sont trouvés par \textbf{recherche aléatoire, avec le même budget que NEAT} :
+4~500 contrôleurs tirés au hasard ($a \in [0{,}1;\,1]$, $f \in [0{,}2;\,3]$~Hz,
+$\varphi \in [-\pi;\,\pi]$), en 30 lots de 150, dont on garde le meilleur.
+
+\subsection{Résultats sur les 25 combinaisons}
+
+La figure~\ref{fig:neat-sinus} et le tableau~\ref{tab:neat-sinus} comparent NEAT, avec ses
+réglages par défaut, à cette référence. \textbf{NEAT fait mieux dans 21 combinaisons sur 25.}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\textwidth]{neat_vs_sinus.png}
+  \caption{Meilleure fitness trouvée au fil des générations (moyenne sur les graines,
+  $\pm 1$ écart-type), pour NEAT (en bleu) et pour la recherche aléatoire de sinus (en jaune), sur
+  les 25 combinaisons. Les unités dépendent du scénario : mètres pour la marche, la nage et le
+  ballon, boules mangées pour la nourriture, secondes pour le rocher.}
+  \label{fig:neat-sinus}
+\end{figure}
+
+\begin{table}[p]
+  \centering
+  \small
+  \begin{tabular}{l l r r l}
+    \toprule
+    \textbf{Créature} & \textbf{Scénario} & \textbf{NEAT} & \textbf{Sinus} & \\
+    \midrule
+    \multirow{5}{*}{Ver}
+      & Marche     &  9,37 $\pm$ 0,94 &  5,60 $\pm$ 0,59 & \\
+      & Nage       & 11,42 $\pm$ 0,03 & 11,52 $\pm$ 0,12 & sinus \\
+      & Nourriture &  2,90 $\pm$ 0,05 &  0,11 $\pm$ 0,04 & \\
+      & Ballon     &  4,82 $\pm$ 0,16 &  0,37 $\pm$ 0,09 & \\
+      & Rocher     &  5,39 $\pm$ 0,33 &  4,23 $\pm$ 0,17 & \\
+    \midrule
+    \multirow{5}{*}{Serpent}
+      & Marche     & 11,72 $\pm$ 0,50 & 10,40 $\pm$ 0,51 & \\
+      & Nage       & 16,77 $\pm$ 0,57 & 20,20 $\pm$ 0,26 & sinus \\
+      & Nourriture &  3,02 $\pm$ 0,25 &  1,02 $\pm$ 0,04 & \\
+      & Ballon     &  4,61 $\pm$ 1,05 &  1,27 $\pm$ 1,00 & \\
+      & Rocher     &  8,09 $\pm$ 0,73 &  6,53 $\pm$ 0,15 & \\
+    \midrule
+    \multirow{5}{*}{Quadrupède}
+      & Marche     & 14,65 $\pm$ 0,06 & 12,48 $\pm$ 0,37 & \\
+      & Nage       &  0,93 $\pm$ 0,01 &  0,32 $\pm$ 0,00 & \\
+      & Nourriture &  3,89 $\pm$ 0,12 &  1,09 $\pm$ 0,05 & \\
+      & Ballon     &  9,59 $\pm$ 1,03 &  4,04 $\pm$ 0,99 & \\
+      & Rocher     &  9,39 $\pm$ 1,01 &  7,42 $\pm$ 0,15 & \\
+    \midrule
+    \multirow{5}{*}{Sauteur}
+      & Marche     & 18,41 $\pm$ 4,47 & 20,34 $\pm$ 3,61 & sinus \\
+      & Nage       &  4,18 $\pm$ 0,05 &  2,30 $\pm$ 0,03 & \\
+      & Nourriture &  2,23 $\pm$ 0,12 &  1,00 $\pm$ 0,00 & \\
+      & Ballon     &  3,80 $\pm$ 1,06 &  0,99 $\pm$ 0,19 & \\
+      & Rocher     &  9,68 $\pm$ 0,56 & 10,00 $\pm$ 0,00 & sinus \\
+    \midrule
+    \multirow{5}{*}{Bipède}
+      & Marche     & 16,29 $\pm$ 2,48 &  4,39 $\pm$ 2,06 & \\
+      & Nage       &  2,95 $\pm$ 0,46 &  0,69 $\pm$ 0,03 & \\
+      & Nourriture &  2,38 $\pm$ 0,57 &  0,69 $\pm$ 0,37 & \\
+      & Ballon     &  4,84 $\pm$ 1,26 &  2,08 $\pm$ 0,45 & \\
+      & Rocher     &  8,81 $\pm$ 1,01 &  3,77 $\pm$ 0,33 & \\
+    \bottomrule
+  \end{tabular}
+  \caption{Fitness finale après 4~500 évaluations (moyenne $\pm$ écart-type sur 3 graines). La
+  dernière colonne signale les 4 combinaisons où le sinus fait aussi bien ou mieux que NEAT.}
+  \label{tab:neat-sinus}
+\end{table}
+
+Les résultats se regroupent en trois familles, chacune avec son explication.
+
+\paragraph{1. Les tâches qui demandent de percevoir l'environnement : NEAT écrase le sinus.}
+Dans les scénarios nourriture et ballon, NEAT fait de 2 à 26 fois mieux selon la créature. Le
+sinus, qui ignore ses capteurs, ne peut pas choisir sa direction : il avance toujours du même côté,
+et réussit au mieux une épreuve sur deux. Ce sont exactement les tâches où le contrôleur doit
+\emph{réagir} à ce qu'il perçoit.
+
+\paragraph{2. Le bipède : NEAT gagne partout, souvent très largement.} En marche, NEAT atteint
+16,3~m contre 4,4 pour le sinus. Un bipède tombe s'il ne corrige pas sa posture. Un mouvement fixé
+d'avance ne peut pas réagir à un début de chute, alors que le réseau de NEAT reçoit les angles et
+les contacts et peut s'en servir pour garder son équilibre.
+
+\paragraph{3. Les quatre exceptions ont un point commun : la bonne solution est un rythme simple.}
+Nager, pour le ver et le serpent, c'est faire passer une onde le long du corps : exactement ce que
+décrit un sinus avec un décalage de phase. Le sauteur avance par rebonds, un mouvement lui aussi
+périodique. Dans ces cas, \emph{la forme du contrôleur sinusoïdal contient déjà la solution}, et
+la recherche aléatoire la trouve en quelques lots : le sinus du serpent dépasse 18~m dès le
+premier lot, et atteint 20~m vers le huitième. NEAT doit reconstruire cette onde à partir de poids
+aléatoires ; sa courbe monte encore à la génération 30, et il la rattraperait peut-être avec plus
+de générations.
+
+\paragraph{Une limite : le plafond du rocher.} La fitness du rocher ne peut pas dépasser 10~s. Le
+sinus du sauteur survit jusqu'au bout sur les trois graines, et NEAT n'en est pas loin (9,68). Les
+créatures les plus rapides sont plus rapides que le rocher : le scénario ne les départage plus, et
+la différence entre 9,68 et 10 n'est pas significative.
+
+\subsection{Bilan}
+
+NEAT apporte surtout de la valeur quand le comportement doit dépendre de ce que la créature
+perçoit : se diriger vers un objet, garder l'équilibre. Pour un mouvement purement rythmique, un
+contrôleur dont la forme est adaptée à la tâche fait aussi bien, plus vite. Ce résultat rejoint
+l'intérêt des générateurs de rythme en robotique \citep{ijspeert2008cpg}, et suggère une
+amélioration : donner à NEAT des neurones oscillants, comme ceux de Sims
+(section~\ref{sec:perspectives}).
+
+\section{La spéciation aide-t-elle ?}
+\label{sec:speciation}
+
+\subsection{Le constat de départ}
+
+Le seuil de compatibilité de l'article, $\delta_t = 3$, a été conçu pour des génomes qui
+commencent petits et se différencient surtout par leur structure. Les nôtres partent entièrement
+connectés : de 30 à 140 connexions selon la créature et le scénario. La distance est alors divisée
+par $N$, et c'est surtout l'écart moyen des poids qui compte ($c_3 \overline{W} \approx 0{,}45$).
+Nous avons mesuré que, dans les populations initiales du ver et du quadrupède, deux génomes sont à
+une distance comprise entre 0,3 et 0,64 :
+\textbf{avec un seuil de 3, toute la population forme une seule espèce}, et la spéciation ne joue
+aucun rôle.
+
+\subsection{Trois conditions}
+
+Nous avons comparé trois conditions, sur le ver et le quadrupède, en marche, nage et nourriture,
+avec 5 graines chacune :
+\begin{itemize}
+  \item \textbf{seuil fixe} à 3,0 : en pratique, une seule espèce du début à la fin, donc
+        \emph{pas de spéciation} ;
+  \item \textbf{seuil adaptatif partant de 3,0} (réglage par défaut) : le seuil descend de 0,1
+        par génération, et les espèces n'apparaissent que vers la génération 15 ;
+  \item \textbf{seuil adaptatif partant de 1,0} : les espèces apparaissent dès la génération 3,
+        culminent à une quinzaine vers la génération 5, puis se stabilisent autour de 8.
+\end{itemize}
+
+La figure~\ref{fig:speciation} montre l'évolution du nombre d'espèces et de la fitness, et le
+tableau~\ref{tab:speciation} les résultats finaux.
+
+\begin{figure}[ht]
+  \centering
+  \begin{subfigure}{\textwidth}
+    \includegraphics[width=\linewidth]{speciation_especes.png}
+    \caption{Nombre d'espèces au fil des générations.}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{\textwidth}
+    \includegraphics[width=\linewidth]{speciation_fitness.png}
+    \caption{Meilleure fitness trouvée au fil des générations.}
+  \end{subfigure}
+  \caption{Étude de la spéciation : moyenne sur 5 graines, $\pm 1$ écart-type.}
+  \label{fig:speciation}
+\end{figure}
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{l l r r r}
+    \toprule
+    \textbf{Créature} & \textbf{Scénario} & \textbf{Seuil fixe 3,0} & \textbf{Adaptatif, départ 3,0} & \textbf{Adaptatif, départ 1,0} \\
+    \midrule
+    \multirow{3}{*}{Ver}
+      & Marche     &  9,04 $\pm$ 0,44 &  8,84 $\pm$ 0,99 &  8,39 $\pm$ 0,90 \\
+      & Nage       & 11,45 $\pm$ 0,05 & 11,44 $\pm$ 0,04 & 11,41 $\pm$ 0,07 \\
+      & Nourriture &  2,91 $\pm$ 0,04 &  2,87 $\pm$ 0,06 &  2,72 $\pm$ 0,14 \\
+    \midrule
+    \multirow{3}{*}{Quadrupède}
+      & Marche     & 15,49 $\pm$ 2,06 & 14,83 $\pm$ 0,50 & 14,53 $\pm$ 1,17 \\
+      & Nage       &  0,93 $\pm$ 0,06 &  0,92 $\pm$ 0,03 &  0,92 $\pm$ 0,04 \\
+      & Nourriture &  3,95 $\pm$ 0,09 &  3,96 $\pm$ 0,12 &  3,87 $\pm$ 0,34 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Fitness finale selon la condition de spéciation (moyenne $\pm$ écart-type sur
+  5 graines).}
+  \label{tab:speciation}
+\end{table}
+
+\subsection{Résultats}
+
+Les écarts sont faibles, et plutôt défavorables à la spéciation. En comparant graine par graine
+au seuil fixe (une seule espèce), sur les 30 paires :
+\begin{itemize}
+  \item le seuil adaptatif partant de 3,0 fait mieux sur 10 paires, moins bien sur 18, et
+        autant sur 2 ;
+  \item le seuil adaptatif partant de 1,0 fait mieux sur 11 paires, et moins bien sur 19.
+\end{itemize}
+Si la spéciation n'avait aucun effet, on obtiendrait un tel déséquilibre environ une fois sur
+cinq par pur hasard (test du signe, $p \approx 0{,}2$) : ce n'est pas une preuve. Le seul cas qui
+ressort est celui du ver dans le scénario nourriture avec un départ à 1,0 ($-0{,}20 \pm 0{,}16$,
+moins bon sur 4 graines sur 5, test $t$ apparié $p \approx 0{,}05$), mais avec douze comparaisons
+faites en même temps, un résultat de ce niveau peut apparaître par hasard.
+
+Les courbes montrent en revanche un effet net \emph{pendant} l'évolution : avec un départ à 1,0,
+la progression est visiblement plus lente entre les générations 5 et 20, juste après le pic du
+nombre d'espèces, en particulier pour le ver dans le scénario nourriture.
+
+\subsection{Interprétation}
+
+La spéciation a un coût et un bénéfice.
+\begin{itemize}
+  \item Son \textbf{coût} est de disperser l'effort de sélection. Avec 150 individus et 8 à
+        16 espèces, chaque espèce compte 10 à 20 membres, dont seuls les 20~\% meilleurs se
+        reproduisent. Le partage de fitness donne aussi des descendants aux espèces médiocres. Les
+        meilleures solutions sont donc moins exploitées, et la progression ralentit.
+  \item Son \textbf{bénéfice} est de protéger les innovations de structure, le temps que leurs
+        poids se règlent.
+\end{itemize}
+
+Or, sur nos tâches, ce bénéfice est absent. Nous avons compté les neurones cachés des champions :
+ils en ont \textbf{0,5 en moyenne, et 2 au maximum}, quelle que soit la condition. Nos tâches se
+résolvent presque entièrement en réglant les poids d'un réseau déjà entièrement connecté : la
+spéciation n'a pas d'innovation à protéger, et on paie son coût sans en tirer le bénéfice.
+
+C'est l'inverse du XOR, qui \emph{exige} un neurone caché, et sur lequel la spéciation réduit le
+nombre de générations nécessaires (29,1 contre 37,2, section~\ref{sec:xor}). Nos résultats ne
+contredisent donc pas l'article de NEAT : ils montrent que l'intérêt de la spéciation dépend de
+la nature du problème, et qu'un hyperparamètre tiré d'un article ne se transpose pas tel quel à un
+autre codage des génomes.
+
+\section{Comportements émergents}
+\label{sec:comportements}
+
+Au-delà des chiffres, les champions présentent des façons de se déplacer très variées, qu'aucune
+ligne de code ne décrit. Nous avons vérifié les plus surprenants en traçant, image par
+image, les angles des articulations, les contacts avec le sol et la position des segments.
+
+\begin{description}
+  \item[Le ver] avance sur terre par \textbf{petits bonds} : il se replie puis se détend deux fois
+        par seconde, et décolle entièrement du sol pendant une partie du cycle, son point le plus
+        haut montant à 50~cm. Dans l'eau, une \textbf{onde} parcourt son corps de l'avant vers
+        l'arrière, chaque articulation reproduisant le mouvement de sa voisine avec un léger
+        retard, comme chez une anguille.
+  \item[Le serpent] se cabre, bascule et rebondit sur terre : son point le plus haut monte
+        jusqu'à 1~m, et il ne touche pas le sol pendant près de la moitié du temps. Dans l'eau, il
+        ondule et devient la créature la plus rapide (plus de 16~m en 10~s).
+  \item[Le quadrupède] ne marche pas : il \textbf{galope par bonds}. Sa patte avant reste tendue,
+        le genou bloqué en butée, comme une échasse ; sa patte arrière reste repliée à 90\textdegree{},
+        et c'est parfois sa cuisse qui touche le sol. Seules les hanches bougent, deux fois par
+        seconde, avec des phases où aucune patte ne touche le sol. Dans le scénario du ballon, il
+        pousse le ballon devant lui quand celui-ci est à droite, et \textbf{marche à reculons} pour
+        le pousser quand il est à gauche.
+  \item[Le sauteur] a trouvé un véritable \textbf{saut de kangourou}. Son genou fait des cycles
+        réguliers, de $-2$\textdegree{} à $-73$\textdegree{}, environ 2,5 fois par seconde, avec de
+        vraies phases aériennes où plus aucun segment ne touche le sol. Sa hanche reste bloquée en
+        butée, le tronc penché vers l'avant, et sa queue se pose au sol à chaque atterrissage :
+        il s'en sert comme d'un appui, exactement comme un kangourou.
+  \item[Le bipède] ne marche pas comme nous : il \textbf{sautille}. Une jambe reste tendue
+        devant, l'autre repliée derrière ; il pousse sur la jambe arrière, avec des phases où
+        aucun pied ne touche le sol, comme un enfant qui joue au cheval. Son tronc ne touche
+        jamais le sol : il ne triche pas en tombant.
+  \item[Dans le scénario nourriture,] les créatures font demi-tour à chaque boule mangée, en
+        s'appuyant sur le capteur de direction.
+  \item[Face au rocher,] le quadrupède prend jusqu'à 3~m d'avance en 4~s, puis le rocher le
+        rattrape quand sa vitesse dépasse la vitesse de pointe de la créature, vers 8~s.
+\end{description}
+
+On remarque que le ver, le serpent et le quadrupède bougent tous au rythme de 2~Hz : celui de
+l'horloge fournie en entrée (section~\ref{sec:capteurs}). Les réseaux s'en servent directement
+pour cadencer leur mouvement.
+
+Ces exemples illustrent une leçon importante : \textbf{l'évolution trouve la façon la plus
+efficace d'obtenir la fitness demandée, pas la plus naturelle}. Rien ne pousse le bipède à
+alterner ses jambes, puisque sautiller rapporte autant de distance. Pour obtenir une marche plus
+naturelle, il faudrait la demander explicitement, par exemple en pénalisant l'énergie dépensée,
+comme le suggère le sujet.
+
+\section{Les failles du simulateur exploitées par l'évolution}
+\label{sec:failles}
+
+Comme Sims l'avait constaté \citep{sims1994evolving}, et comme de nombreux chercheurs l'ont
+rapporté depuis \citep{lehman2020surprising}, l'évolution artificielle est un redoutable testeur de
+simulateurs : toute imperfection qui augmente la fitness finit par être trouvée. Nous en avons
+rencontré plusieurs, et chacune a dû être corrigée.
+
+\begin{description}
+  \item[Les articulations déboîtées.] Avec un seul pas de physique par décision, des mouvements
+        brusques écartaient les segments au niveau des pivots, jusqu'à 16 à 23~cm. Des champions
+        utilisaient ces écarts pour \enquote{s'étirer} et avancer. Correction : quatre sous-pas par
+        décision et une vitesse maximale des moteurs de 570\textdegree/s.
+  \item[Les vibrations.] Avec un gain d'asservissement trop élevé, les articulations du
+        quadrupède oscillaient très vite autour de leur cible, et ces vibrations faisaient glisser
+        le corps sur le sol. Correction : un gain de 8 pour les corps lourds.
+  \item[Le ballon qui ne freinait pas.] Dans une première version du scénario du ballon, le ver
+        obtenait une fitness de 25, presque trois fois sa distance de marche. En suivant le ballon,
+        nous avons découvert qu'après un coup, il roulait à 13,7~m/s \emph{constants} et finissait
+        à 54~m. La force de freinage était exprimée dans le repère du ballon, qui tourne : elle
+        tournait avec lui et s'annulait en moyenne. NEAT avait trouvé ce bug en 7 générations, en
+        apprenant à donner un seul grand coup de pied. Correction : exprimer la force dans le
+        repère du monde.
+  \item[La stratégie à moitié.] Toujours dans le scénario du ballon, le bipède a appris à pousser
+        très loin d'un seul côté, à reculons, et à ignorer l'autre épreuve : avec la moyenne des
+        deux épreuves, c'était aussi rentable que de réussir les deux. Ce n'est pas un bug du
+        simulateur, mais une faille de la fitness. Correction : prendre le minimum des deux
+        épreuves.
+\end{description}
+
+Ces épisodes ont façonné notre méthode : chaque nouvelle créature ou nouveau scénario a été vérifié
+en traçant le comportement de son champion, et non seulement sa fitness. Une fitness
+anormalement élevée est presque toujours le signe d'une faille plutôt que d'une découverte.
+
+% ============================================================================
+% chapitres/bilan.tex
+% ============================================================================
+\chapter{Bilan}
+\label{chap:bilan}
+
+\section{Ce qui a été réalisé}
+
+Le tableau~\ref{tab:cahier} reprend le cahier des charges du sujet et indique comment chaque
+point a été traité.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{p{5.2cm} p{9.3cm}}
+    \toprule
+    \textbf{Demande du sujet} & \textbf{Réalisation} \\
+    \midrule
+    Codage générique du corps & Fichiers YAML : segments, articulations, butées, moteurs ; capteurs d'angle et de contact automatiques \\
+    Codage génétique du cerveau compatible NEAT & Gènes de nœuds et de connexions, numéros d'innovation \\
+    Format de description de nouvelles créatures & Un fichier dans \code{bodies/} suffit ; 5 créatures fournies \\
+    Moteur physique & pymunk, avec sous-pas, asservissement des moteurs et réglages adaptés à l'échelle des créatures \\
+    Milieux : sol, eau, obstacles & Sol, eau avec traînée anisotrope, objets (nourriture, ballon, rocher) ; pas d'obstacles fixes \\
+    Scénarios types & Marche, nage, nourriture, ainsi que ballon et rocher \\
+    Opérateurs NEAT & Mutations, croisement, distance, spéciation (avec seuil adaptatif), stagnation, élitisme \\
+    Fitness adaptée à chaque scénario & Distance, boules mangées, distance du ballon, temps de survie ; combinaison des épreuves par moyenne ou minimum \\
+    Rendu lisible & Rendu 2D soigné, vue de débogage \\
+    Visualisation de l'évolution & Courbes par évolution, évolution en direct dans la démo, figures d'expériences \\
+    Analyse des comportements émergents & Section~\ref{sec:comportements} \\
+    Démonstration interactive & Menu, replay, évolution en direct, clavier et souris \\
+    \bottomrule
+  \end{tabular}
+  \caption{Le cahier des charges et sa réalisation.}
+  \label{tab:cahier}
+\end{table}
+
+\section{Autocritique}
+
+\paragraph{Des choix qui ont bien fonctionné.} La démarche par petites étapes a permis d'avancer
+régulièrement, et de localiser rapidement les erreurs. La séparation stricte entre NEAT, la
+physique et l'affichage a rendu possibles à la fois les tests, le parallélisme et l'évolution en
+direct. Le format YAML a tenu sa promesse : les trois dernières créatures n'ont demandé aucune
+modification du moteur, seulement un réglage de leurs paramètres. Enfin, les expériences sur
+plusieurs graines ont évité de tirer des conclusions d'une seule évolution chanceuse.
+
+\paragraph{Ce qui aurait pu être fait autrement.}
+\begin{itemize}
+  \item Le seuil de spéciation a été repris de l'article sans être vérifié sur nos génomes. Une
+        mesure des distances dès le début aurait montré qu'il ne créait aucune espèce.
+  \item Les expériences ont été lancées sur 30 générations pour tenir dans un temps raisonnable ;
+        plusieurs courbes progressent encore à la fin, et des évolutions plus longues auraient
+        donné une image plus complète.
+  \item Le nombre de graines (3 à 5) ne permet de conclure que sur les différences importantes.
+  \item Le scénario du rocher sature : les meilleures créatures survivent jusqu'à la fin, et la
+        fitness ne les départage plus. Un rocher plus rapide, ou une épreuve plus longue,
+        corrigerait ce défaut.
+\end{itemize}
+
+\section{Limites}
+
+\begin{itemize}
+  \item \textbf{La 2D.} La vue de profil interdit certains modes de locomotion, comme l'ondulation
+        latérale des serpents, et rend impossible de tourner : \enquote{faire demi-tour} signifie
+        changer de sens de marche.
+  \item \textbf{Le corps fixé.} Seul le cerveau évolue ; la forme de la créature est imposée par
+        le concepteur, alors que Sims faisait évoluer les deux ensemble.
+  \item \textbf{Des réseaux sans mémoire.} Les réseaux sans boucle ne peuvent produire de rythme
+        qu'à partir de l'horloge fournie en entrée.
+  \item \textbf{Des comportements efficaces plutôt que naturels.} Le bipède sautille au lieu de
+        marcher, faute d'une fitness qui récompense une marche alternée ou économe.
+  \item \textbf{Un simulateur imparfait.} Malgré les corrections, la physique reste une
+        approximation, et une nouvelle faille peut toujours apparaître avec une nouvelle créature.
+\end{itemize}
+
+\section{Perspectives}
+\label{sec:perspectives}
+
+\paragraph{Co-évolution du corps et du cerveau.} C'est la perspective la plus naturelle, citée par
+le sujet. Le format YAML est déjà une description paramétrique du corps : on pourrait faire évoluer
+les longueurs, les masses et les butées, puis ajouter ou retirer des segments, en s'inspirant du
+codage par graphes de Sims \citep{sims1994evolving}. La difficulté est que le nombre d'entrées et
+de sorties du réseau change avec le corps.
+
+\paragraph{Des réseaux récurrents et des neurones oscillants.} Autoriser les connexions
+récurrentes donnerait une mémoire aux créatures. Des neurones oscillants, comme ceux de Sims,
+fourniraient directement des rythmes ; nos résultats sur la nage du ver et du serpent suggèrent que
+ce serait un vrai gain.
+
+\paragraph{L'énergie dans la fitness.} Le sujet mentionne l'énergie consommée comme critère
+possible. Pénaliser le travail des moteurs devrait favoriser des allures plus économes, et
+peut-être une marche alternée pour le bipède.
+
+\paragraph{Des scénarios plus riches.} Des obstacles fixes et des terrains accidentés, des pentes,
+plusieurs objectifs successifs, ou une compétition entre créatures, comme dans le second article de
+Sims \citep{sims1994competition}.
+
+\paragraph{La 3D.} Un moteur physique 3D comme PyBullet ou MuJoCo permettrait des créatures plus
+proches de celles de Sims. L'architecture s'y prête : seuls les paquets \code{sim} et \code{viz}
+seraient à réécrire, NEAT restant inchangé.
+
+\paragraph{Des expériences plus poussées.} Plus de générations et de graines, des tests
+statistiques systématiques, et l'étude d'autres paramètres de NEAT (taux de mutation, taille de
+population).
+
+% ============================================================================
+% chapitres/conclusion.tex
+% ============================================================================
+\chapter{Conclusion}
+\label{chap:conclusion}
+
+Ce TER avait pour objectif de construire un moteur générique de créatures évolutives, en
+combinant les idées de Karl Sims et l'algorithme NEAT. \simsengine{} remplit cet objectif : un
+corps se décrit dans un fichier YAML, un scénario s'ajoute en dérivant une classe, et NEAT,
+entièrement implémenté, fait évoluer les cerveaux de cinq créatures dans cinq scénarios. Une
+démonstration interactive permet de regarder les champions ou d'assister à une évolution en
+direct.
+
+Les expériences ont apporté des résultats plus nuancés que nous ne l'attendions. NEAT dépasse
+nettement une recherche aléatoire de contrôleurs sinusoïdaux quand la tâche demande de percevoir
+l'environnement ou de garder l'équilibre, mais un simple sinus fait aussi bien quand la solution
+est un rythme. La spéciation, l'un des mécanismes centraux de NEAT, n'apporte rien de mesurable
+sur nos tâches, parce qu'elles se résolvent en réglant des poids plutôt qu'en inventant de la
+structure. Enfin, l'évolution s'est montrée un redoutable testeur : elle a trouvé chaque faille de
+notre simulateur et de nos fonctions de fitness, des articulations déboîtées à un ballon qui ne
+freinait pas.
+
+Au-delà des résultats, ce projet nous a appris à construire un logiciel de taille respectable
+par petites étapes vérifiées, à nous méfier d'un résultat trop beau, et à ne conclure qu'à partir
+de plusieurs expériences. Il nous a aussi donné le plaisir, très particulier, de voir une créature
+inventer seule un saut de kangourou.
+
+
+% ============================================================================
+% Bibliographie et annexes
+% ============================================================================
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{Bibliographie}
+\begin{thebibliography}{15}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Blomqvist()]{pymunk}
+Victor Blomqvist.
+\newblock Pymunk: a 2d physics library for python.
+\newblock \url{https://www.pymunk.org}.
+\newblock Version 7, construite sur la bibliothèque Chipmunk2D.
+
+\bibitem[Brockman et~al.(2016)Brockman, Cheung, Pettersson, Schneider,
+  Schulman, Tang, and Zaremba]{brockman2016gym}
+Greg Brockman, Vicki Cheung, Ludwig Pettersson, Jonas Schneider, John Schulman,
+  Jie Tang, and Wojciech Zaremba.
+\newblock {OpenAI} gym.
+\newblock arXiv:1606.01540, 2016.
+
+\bibitem[Cheney et~al.(2013)Cheney, MacCurdy, Clune, and
+  Lipson]{cheney2013unshackling}
+Nick Cheney, Robert MacCurdy, Jeff Clune, and Hod Lipson.
+\newblock Unshackling evolution: Evolving soft robots with multiple materials
+  and a powerful generative encoding.
+\newblock In \emph{Proceedings of the Genetic and Evolutionary Computation
+  Conference (GECCO '13)}, pages 167--174. ACM, 2013.
+\newblock \doi{10.1145/2463372.2463404}.
+
+\bibitem[Donyagard(2017)]{keiwan2017evolution}
+Keiwan Donyagard.
+\newblock Evolution: a sandbox simulator inspired by {K}arl {S}ims' evolving
+  virtual creatures.
+\newblock \url{https://keiwan.itch.io/evolution}, 2017.
+\newblock Consulté en décembre 2026.
+
+\bibitem[Eiben and Smith(2015)]{eiben2015introduction}
+A.~E. Eiben and J.~E. Smith.
+\newblock \emph{Introduction to Evolutionary Computing}.
+\newblock Springer, 2 edition, 2015.
+\newblock \doi{10.1007/978-3-662-44874-8}.
+
+\bibitem[Floreano et~al.(2008)Floreano, D{\"u}rr, and
+  Mattiussi]{floreano2008neuroevolution}
+Dario Floreano, Peter D{\"u}rr, and Claudio Mattiussi.
+\newblock Neuroevolution: from architectures to learning.
+\newblock \emph{Evolutionary Intelligence}, 1\penalty0 (1):\penalty0 47--62,
+  2008.
+\newblock \doi{10.1007/s12065-007-0002-4}.
+
+\bibitem[Geijtenbeek et~al.(2013)Geijtenbeek, van~de Panne, and van~der
+  Stappen]{geijtenbeek2013muscle}
+Thomas Geijtenbeek, Michiel van~de Panne, and A.~Frank van~der Stappen.
+\newblock Flexible muscle-based locomotion for bipedal creatures.
+\newblock \emph{ACM Transactions on Graphics}, 32\penalty0 (6), 2013.
+\newblock \doi{10.1145/2508363.2508399}.
+
+\bibitem[Ijspeert(2008)]{ijspeert2008cpg}
+Auke~Jan Ijspeert.
+\newblock Central pattern generators for locomotion control in animals and
+  robots: A review.
+\newblock \emph{Neural Networks}, 21\penalty0 (4):\penalty0 642--653, 2008.
+\newblock \doi{10.1016/j.neunet.2008.03.014}.
+
+\bibitem[Lehman et~al.(2020)Lehman, Clune, Misevic,
+  et~al.]{lehman2020surprising}
+Joel Lehman, Jeff Clune, Dusan Misevic, et~al.
+\newblock The surprising creativity of digital evolution: A collection of
+  anecdotes from the evolutionary computation and artificial life research
+  communities.
+\newblock \emph{Artificial Life}, 26\penalty0 (2):\penalty0 274--306, 2020.
+\newblock \doi{10.1162/artl_a_00319}.
+
+\bibitem[Lipson and Pollack(2000)]{lipson2000golem}
+Hod Lipson and Jordan~B. Pollack.
+\newblock Automatic design and manufacture of robotic lifeforms.
+\newblock \emph{Nature}, 406:\penalty0 974--978, 2000.
+\newblock \doi{10.1038/35023115}.
+
+\bibitem[{Pygame Community}()]{pygame}
+{Pygame Community}.
+\newblock Pygame.
+\newblock \url{https://www.pygame.org}.
+\newblock Version 2.
+
+\bibitem[Sims(1994{\natexlab{a}})]{sims1994competition}
+Karl Sims.
+\newblock Evolving {3D} morphology and behavior by competition.
+\newblock \emph{Artificial Life}, 1\penalty0 (4):\penalty0 353--372,
+  1994{\natexlab{a}}.
+\newblock \doi{10.1162/artl.1994.1.4.353}.
+
+\bibitem[Sims(1994{\natexlab{b}})]{sims1994evolving}
+Karl Sims.
+\newblock Evolving virtual creatures.
+\newblock In \emph{Proceedings of the 21st Annual Conference on Computer
+  Graphics and Interactive Techniques (SIGGRAPH '94)}, pages 15--22. ACM,
+  1994{\natexlab{b}}.
+\newblock \doi{10.1145/192161.192167}.
+
+\bibitem[Stanley and Miikkulainen(2002)]{stanley2002neat}
+Kenneth~O. Stanley and Risto Miikkulainen.
+\newblock Evolving neural networks through augmenting topologies.
+\newblock \emph{Evolutionary Computation}, 10\penalty0 (2):\penalty0 99--127,
+  2002.
+\newblock \doi{10.1162/106365602320169811}.
+
+\bibitem[Stanley et~al.(2009)Stanley, D'Ambrosio, and
+  Gauci]{stanley2009hyperneat}
+Kenneth~O. Stanley, David~B. D'Ambrosio, and Jason Gauci.
+\newblock A hypercube-based encoding for evolving large-scale neural networks.
+\newblock \emph{Artificial Life}, 15\penalty0 (2):\penalty0 185--212, 2009.
+\newblock \doi{10.1162/artl.2009.15.2.15202}.
+
+\end{thebibliography}
+
+\appendix
+% ============================================================================
+% chapitres/annexes.tex
+% ============================================================================
+\chapter{Paramètres de NEAT}
+\label{annexe:parametres}
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{l r p{6.3cm}}
+    \toprule
+    \textbf{Paramètre} & \textbf{Valeur} & \textbf{Rôle} \\
+    \midrule
+    \multicolumn{3}{l}{\emph{Population}} \\
+    taille de la population & 150 & nombre de génomes par génération \\
+    \midrule
+    \multicolumn{3}{l}{\emph{Poids}} \\
+    écart-type initial & 1,0 & poids tirés selon $\mathcal{N}(0, 1)$ \\
+    borne des poids & 8,0 & les poids restent dans $[-8, 8]$ \\
+    probabilité de mutation des poids & 0,8 & par génome \\
+    part de perturbations & 0,9 & sinon, le poids est remplacé \\
+    écart-type d'une perturbation & 1,0 & bruit gaussien ajouté au poids \\
+    \midrule
+    \multicolumn{3}{l}{\emph{Mutations structurelles}} \\
+    probabilité d'ajout de nœud & 0,03 & coupe une connexion en deux \\
+    probabilité d'ajout de connexion & 0,1 & sans créer de cycle \\
+    tentatives d'ajout de connexion & 20 & pour trouver une paire libre \\
+    \midrule
+    \multicolumn{3}{l}{\emph{Spéciation}} \\
+    $c_1$, $c_2$, $c_3$ & 1,0 ; 1,0 ; 0,4 & coefficients de la distance~\eqref{eq:distance} \\
+    seuil de départ & 3,0 & seuil de compatibilité initial \\
+    nombre d'espèces visé & 8 & 0 pour un seuil fixe \\
+    pas et minimum du seuil & 0,1 ; 0,1 & ajustement à chaque génération \\
+    \midrule
+    \multicolumn{3}{l}{\emph{Reproduction}} \\
+    probabilité de croisement & 0,75 & sinon, copie mutée d'un parent \\
+    gène désactivé hérité & 0,75 & probabilité qu'il reste désactivé \\
+    part reproductrice & 0,2 & meilleurs membres de chaque espèce \\
+    élitisme & $> 5$ membres & le champion de l'espèce est recopié \\
+    limite de stagnation & 15 & générations sans progrès avant extinction \\
+    espèces protégées & 2 & les meilleures ne peuvent pas s'éteindre \\
+    \bottomrule
+  \end{tabular}
+  \caption{Valeurs par défaut des paramètres de NEAT (fichier \code{src/simsengine/neat/config.py}).}
+\end{table}
+
+\chapter{Format de description des créatures}
+\label{annexe:yaml}
+
+\section{Les clés}
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{>{\ttfamily}l p{10.5cm}}
+    \toprule
+    \normalfont\textbf{Clé} & \textbf{Signification} \\
+    \midrule
+    name & nom affiché (facultatif, par défaut le nom du fichier) \\
+    color & couleur RVB (facultative) \\
+    defaults & valeurs par défaut des segments (\code{segment}) et des articulations (\code{joint}) \\
+    segments & liste de segments : \code{name}, \code{from}, \code{to} (en mètres), et
+               éventuellement \code{width} (m), \code{mass} (kg), \code{friction} \\
+    joints & liste d'articulations : \code{between} (deux noms de segments), \code{at} (position
+             du pivot), et éventuellement \code{min\_angle}, \code{max\_angle} (degrés, par rapport
+             à la pose du fichier), \code{max\_torque} (N$\cdot$m), \code{max\_speed} (degrés/s),
+             \code{gain} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Exemple complet : le sauteur}
+
+\begin{lstlisting}[language={},caption={Fichier \code{bodies/hopper.yaml}.}]
+# Sauteur : une seule jambe (cuisse, tibia, pied), un tronc penché vers
+# l'avant et une longue queue qui sert de contrepoids, comme un kangourou.
+# Avec une seule jambe, il ne peut pas marcher : il doit avancer par bonds.
+#
+# Unités : mètres, kilogrammes, degrés.
+# Repère : x vers la droite, y vers le haut, le sol est en y = 0.
+
+name: Sauteur         # nom affiché, optionnel (par défaut : le nom du fichier)
+color: [155, 110, 200]
+
+defaults:
+  segment:
+    width: 0.08
+    mass: 0.8
+    friction: 1.0
+  joint:
+    min_angle: -45
+    max_angle: 45
+    max_torque: 60
+    max_speed: 570
+    gain: 8
+
+segments:
+  - {name: tronc,  from: [0.05, 0.85], to: [0.35, 1.15], width: 0.16, mass: 3.0}
+  - {name: queue,  from: [0.05, 0.85], to: [-0.6, 0.04], width: 0.06}
+  - {name: cuisse, from: [0.05, 0.85], to: [0.05, 0.45], mass: 1.0}
+  - {name: tibia,  from: [0.05, 0.45], to: [0.05, 0.08], mass: 0.6}
+  - {name: pied,   from: [-0.12, 0.045], to: [0.28, 0.045], width: 0.07, mass: 0.4}
+
+joints:
+  - {between: [tronc, cuisse], at: [0.05, 0.85]}
+  - {between: [cuisse, tibia], at: [0.05, 0.45], min_angle: -90, max_angle: 10}
+  - {between: [tibia, pied],   at: [0.05, 0.08], min_angle: -30, max_angle: 30}
+  - {between: [tronc, queue],  at: [0.05, 0.85], min_angle: -30, max_angle: 30}
+\end{lstlisting}
+
+\chapter{Commandes et reproduction des résultats}
+\label{annexe:commandes}
+
+\section{Installation}
+
+\begin{lstlisting}[language=bash]
+git clone https://github.com/tristan24217/simsengine.git
+cd simsengine
+python3 -m venv .venv
+source .venv/bin/activate
+make install     # le projet en mode éditable et les outils de développement
+make check       # style (ruff), types (Pyright) et tests (pytest)
+\end{lstlisting}
+
+\section{Utilisation}
+
+\begin{lstlisting}[language=bash]
+make demo                                                    # démonstration interactive
+python -m scripts.run_evolution bodies/worm.yaml --scenario swim --generations 30 --seed 0
+python -m scripts.replay results/worm_swim_seed0.json        # rejouer un champion
+python -m scripts.plot_run results/worm_swim_seed0.json      # courbes d'une évolution
+python -m scripts.show_body bodies/biped.yaml                # vérifier un corps
+python -m scripts.run_xor 20                                 # NEAT sur XOR, 20 évolutions
+\end{lstlisting}
+
+\section{Reproduire les expériences}
+
+\begin{lstlisting}[language=bash]
+make experiments   # NEAT contre sinus, 25 combinaisons, 3 graines
+make speciation    # étude de la spéciation, 5 graines
+make analyze       # figures fitness.png, species.png et tableau summary.csv
+\end{lstlisting}
+
+Les évolutions étant déterministes, ces commandes redonnent exactement les mêmes résultats sur
+la même version du code.
+
+\chapter{Ajouter un scénario}
+\label{annexe:scenario}
+
+Le listing~\ref{lst:scenario} montre un scénario minimal : sauter le plus haut possible. Il suffit
+ensuite de l'ajouter au dictionnaire \code{SCENARIOS} pour qu'il apparaisse dans la démonstration,
+les expériences et les tests.
+
+\begin{lstlisting}[language=Python,caption={Un scénario de saut, en quelques lignes.},label={lst:scenario}]
+class JumpScenario(Scenario):
+    """Sauter le plus haut possible."""
+
+    name = "jump"
+    title = "Saut"
+
+    def setup(self, creature):
+        self.best_height = creature.position_y
+
+    def update(self, creature):
+        self.best_height = max(self.best_height, creature.position_y)
+
+    def fitness(self, creature, start_x):
+        return self.best_height  # hauteur maximale atteinte (m)
+\end{lstlisting}
+
+
+\end{document}

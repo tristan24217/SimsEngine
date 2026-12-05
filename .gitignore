@@ -5,3 +5,11 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 results/
+rapport/*.aux
+rapport/*.log
+rapport/*.toc
+rapport/*.out
+rapport/*.bbl
+rapport/*.blg
+rapport/*.fls
+rapport/*.fdb_latexmk
