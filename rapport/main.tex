@@ -1,5 +1,5 @@
 % Rapport de TER M1 : SimsEngine
-% Fichier unique : latexmk -pdf rapport.tex (ou pdflatex rapport.tex lancé trois fois).
+% Fichier unique : latexmk -pdf -jobname=rapport main.tex  (produit rapport.pdf)
 % Les images sont attendues dans le dossier figures/ à côté de ce fichier.
 \documentclass[11pt,a4paper]{report}
 
@@ -492,12 +492,9 @@ chaque étape.
 
 \section{Estimation du temps passé}
 
-Les dates des commits permettent une estimation du temps de développement, selon la méthode de
-l'outil \code{git-hours} : on additionne les écarts entre commits successifs, en comptant deux
-heures au plus quand l'écart est plus long, ce qui correspond au début d'une nouvelle séance de
-travail. On obtient \textbf{environ 42 heures de développement}. S'y ajoutent la lecture des
-articles, le temps de calcul des expériences, qui tournaient sans intervention, et la rédaction
-de ce rapport.
+Nous avons consacré au projet environ \textbf{un mois et demi}, pour un total que nous estimons à
+\textbf{une centaine d'heures}. Ce total comprend la lecture des articles, le développement,
+l'écriture et le lancement des expériences, leur analyse, et la rédaction de ce rapport.
 
 % ============================================================================
 % chapitres/moteur.tex
